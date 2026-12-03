@@ -1,0 +1,14 @@
+{
+  "name": "docbridge",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Free serverless + optional browser-only document translator, jargon explainer, and urgency checker for migrants.",
+  "scripts": {
+    "dev:python": "python3 server.py",
+    "test": "python3 -m unittest discover -s tests -v"
+  },
+  "engines": {
+    "node": ">=20.0.0"
+  }
+}
