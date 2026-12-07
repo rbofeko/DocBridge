@@ -2,6 +2,21 @@
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "outputDirectory": "public",
   "rewrites": [
-    { "source": "/api/(.*)", "destination": "/api/$1" }
+    {
+      "source": "/api/(.*)",
+      "destination": "/api/$1"
+    }
+  ],
+  "redirects": [
+    {
+      "source": "/guides",
+      "destination": "/guides.html",
+      "permanent": false
+    },
+    {
+      "source": "/guides/",
+      "destination": "/guides.html",
+      "permanent": false
+    }
   ]
 }
