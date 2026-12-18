@@ -76,6 +76,8 @@ export const UI_TRANSLATIONS = {
     showOriginal: 'Show Original Text',
     hideOriginal: 'Hide Original Text',
     copyBtn: 'Copy',
+    downloadBtn: 'Download translated document',
+    downloadUnavailable: 'Full translation is not available in Instant Offline mode. Use Cloud AI or WebGPU mode.',
     copiedBtn: 'Copied!',
     disclaimer: 'DocBridge helps explain documents clearly, but automated translations may contain errors. For critical immigration, eviction, court, or medical matters, confirm with a trusted advisor or local legal aid clinic.',
     cloudReadyUserKey: 'Cloud AI ready using your browser API key ({model}).',

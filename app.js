@@ -71,6 +71,7 @@ const els = {
   glossaryList: document.getElementById('glossaryList'),
   toggleSourceBtn: document.getElementById('toggleSourceBtn'),
   copyTranslationBtn: document.getElementById('copyTranslationBtn'),
+  downloadTranslationBtn: document.getElementById('downloadTranslationBtn'),
   fullTranslationText: document.getElementById('fullTranslationText'),
   extractedSourceText: document.getElementById('extractedSourceText'),
 };
@@ -431,6 +432,9 @@ function renderResults(payload, targetLanguage) {
   els.extractedSourceText.classList.add('hidden');
   els.toggleSourceBtn.textContent = t('showOriginal');
   els.toggleSourceBtn.classList.toggle('hidden', !r.extractedSourceText);
+  const translationReady = Boolean(r.fullTranslation) && r.translationAvailable !== false;
+  els.downloadTranslationBtn.disabled = !translationReady;
+  els.downloadTranslationBtn.title = translationReady ? '' : t('downloadUnavailable');
 }
 
 async function analyzeWithCloud({ targetLanguage, hostCountry, text, file }) {
@@ -670,6 +674,22 @@ els.copyTranslationBtn.addEventListener('click', async () => {
   } catch {
     showError(t('errGeneric'));
   }
+});
+
+els.downloadTranslationBtn.addEventListener('click', () => {
+  const text = state.lastResult?.fullTranslation || '';
+  if (!text || state.lastResult?.translationAvailable === false) return;
+  const language = (state.lastTargetLanguage || 'translated')
+    .toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'translated';
+  const blob = new Blob(['\uFEFF', text, '\n'], { type: 'text/plain;charset=utf-8' });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = `translated-document-${language}.txt`;
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
 });
 
 els.speakSummaryBtn.addEventListener('click', () => {

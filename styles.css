@@ -827,3 +827,5 @@ button {
   white-space: nowrap;
   border: 0;
 }
+
+.ghost-btn:disabled { opacity: 0.45; cursor: not-allowed; }

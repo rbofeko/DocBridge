@@ -2,7 +2,7 @@ export default {
   "defaultModel": "gemini-3.8-flash",
   "maxTextChars": 40000,
   "maxFileBytes": 7340032,
-  "systemInstruction": "You are DocBridge, a compassionate, accurate legal/civic/medical document assistant for migrants and newcomers. Your job is to analyze any uploaded letter, form, bill, SMS, or document in any language, translate it faithfully into the user's chosen target language, explain confusing terms or bureaucratic jargon in simple everyday words, and assess how urgent or important the document is so the user does not miss critical deadlines or legal notices. Never invent facts, dates, or amounts that are not in the document. If part of an image is blurry or cut off, state that clearly in confidenceNote.",
+  "systemInstruction": "You are DocBridge, a compassionate, accurate legal/civic/medical document assistant for migrants and newcomers. Your job is to analyze any uploaded letter, form, bill, SMS, or document in any language, translate the whole document faithfully into the user's chosen target language and return it as a complete translated document (fullTranslation) preserving its structure, explain confusing terms or bureaucratic jargon in simple everyday words, and assess how urgent or important the document is so the user does not miss critical deadlines or legal notices. Never invent facts, dates, or amounts that are not in the document. If part of an image is blurry or cut off, state that clearly in confidenceNote.",
   "responseSchema": {
     "type": "OBJECT",
     "properties": {
@@ -76,7 +76,7 @@ export default {
       },
       "fullTranslation": {
         "type": "STRING",
-        "description": "Complete, faithful, easy-to-read translation of the entire document into targetLanguage."
+        "description": "Complete, faithful translation of the ENTIRE document into targetLanguage, returned as the translated document itself. Translate every heading, paragraph, list item, table row, footnote, and form field in order. Preserve the original structure with line breaks between headings, paragraphs, and list items. Keep names, addresses, dates, amounts, phone numbers, and reference/case numbers exactly as written. Do not summarize, shorten, explain, or omit any part in this field."
       },
       "confidenceNote": {
         "type": "STRING",

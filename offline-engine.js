@@ -184,7 +184,7 @@ Analyze this document and respond ONLY with a valid JSON object matching these e
   "amountsDue": [{"amount": "string", "description": "string in ${targetLanguage}"}],
   "actionSteps": ["step 1 in ${targetLanguage}"],
   "glossary": [{"originalTerm": "string", "translatedTerm": "string in ${targetLanguage}", "explanation": "simple explanation in ${targetLanguage}"}],
-  "fullTranslation": "complete translation into ${targetLanguage}"
+  "fullTranslation": "complete translation of the ENTIRE document into ${targetLanguage}, every heading/paragraph/list item in order, preserving line breaks, names, dates, amounts and reference numbers; do not summarize or omit anything"
 }
 Host country context: ${hostCountry || 'Unknown'}.
 Document:
@@ -355,6 +355,7 @@ export function runHeuristicAnalysis({ text, targetLanguage }) {
       ],
       glossary,
       extractedSourceText: text,
+      translationAvailable: false,
       fullTranslation:
         `[Instant Offline Analyzer Note]\nFull neural translation into "${targetLanguage}" requires either WebGPU Local AI (in Browser-Only Mode on a WebGPU-supported browser) or Cloud AI Mode.\n\nExtracted document text:\n\n${text}`,
       confidenceNote:
