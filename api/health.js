@@ -1,7 +1,7 @@
 // Vercel serverless function: GET /api/health
 import { getHealthPayload } from '../shared/analyze-core.js';
 
-export default async function handler(request) {
+export async function GET(request) {
   if (request.method !== 'GET') {
     return Response.json({ error: 'Method not allowed' }, { status: 405 });
   }

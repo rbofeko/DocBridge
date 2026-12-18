@@ -1,7 +1,7 @@
 // Vercel serverless function: POST /api/analyze
 import { analyzeDocument, HttpError } from '../shared/analyze-core.js';
 
-export default async function handler(request) {
+export async function POST(request) {
   if (request.method !== 'POST') {
     return Response.json({ error: 'Method not allowed' }, { status: 405 });
   }
