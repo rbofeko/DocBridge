@@ -8,6 +8,24 @@ let cachedWebLlmEngine = null;
 
 const BUILTIN_GLOSSARY = [
   {
+    pattern: /\bw-?2\b/i,
+    term: 'W-2',
+    explanation:
+      'A U.S. tax form your employer sends you every year (usually in January) showing how much you earned and how much tax was already taken out of your pay. You need it to file your yearly U.S. tax return. Many countries have no equivalent form.',
+  },
+  {
+    pattern: /\birs\b|internal revenue service/i,
+    term: 'IRS',
+    explanation:
+      'The Internal Revenue Service: the U.S. government tax agency. It collects federal taxes and sends letters about tax returns, refunds, or money owed.',
+  },
+  {
+    pattern: /\buscis\b/i,
+    term: 'USCIS',
+    explanation:
+      'U.S. Citizenship and Immigration Services: the U.S. government agency that handles immigration applications such as green cards, work permits, and citizenship.',
+  },
+  {
     pattern: /\b(i-797c?|notice of action)\b/i,
     term: 'Form I-797C / Notice of Action',
     explanation:
@@ -183,8 +201,9 @@ Analyze this document and respond ONLY with a valid JSON object matching these e
   "deadlines": [{"date": "string", "description": "string in ${targetLanguage}"}],
   "amountsDue": [{"amount": "string", "description": "string in ${targetLanguage}"}],
   "actionSteps": ["step 1 in ${targetLanguage}"],
-  "glossary": [{"originalTerm": "string", "translatedTerm": "string in ${targetLanguage}", "explanation": "simple explanation in ${targetLanguage}"}],
-  "fullTranslation": "complete translation of the ENTIRE document into ${targetLanguage}, every heading/paragraph/list item in order, preserving line breaks, names, dates, amounts and reference numbers; do not summarize or omit anything"
+  "glossary": [{"originalTerm": "exact term as written in the document, e.g. W-2", "translatedTerm": "exact wording used for it in fullTranslation (keep the original if it does not translate)", "explanation": "plain definition in ${targetLanguage} for someone new to that country: what it is, who issues it, why it matters"}],
+  "fullTranslation": "complete translation of the ENTIRE document into ${targetLanguage}, every heading/paragraph/list item in order, preserving line breaks, names, dates, amounts and reference numbers; keep country-specific form/agency names with no equivalent (e.g. W-2, IRS, USCIS) exactly as written; do not summarize or omit anything"
+Glossary rules: at most 12 terms, only country/system-specific terms that actually appear in the document (forms, agencies, programs, legal/financial/medical terms).
 }
 Host country context: ${hostCountry || 'Unknown'}.
 Document:

@@ -361,9 +361,26 @@
                   </button>
                 </div>
               </div>
+              <p id="termHint" class="term-hint hidden" data-i18n="termHint">
+                Tap a highlighted term to see what it means.
+              </p>
               <div class="translation-split">
                 <pre id="fullTranslationText" class="doc-text"></pre>
                 <pre id="extractedSourceText" class="doc-text source-text hidden"></pre>
+              </div>
+              <div id="termDefinitionPanel" class="term-definition hidden" role="region" aria-live="polite">
+                <div class="term-definition-header">
+                  <strong id="termDefinitionTitle"></strong>
+                  <button
+                    type="button"
+                    class="ghost-btn small"
+                    id="termDefinitionCloseBtn"
+                    data-i18n="termDefinitionClose"
+                  >
+                    Close
+                  </button>
+                </div>
+                <p id="termDefinitionBody" class="term-definition-body"></p>
               </div>
             </div>
 

@@ -792,6 +792,67 @@ button {
   color: #334155;
 }
 
+.term-hint {
+  margin: 0 0 8px;
+  font-size: 0.85rem;
+  color: var(--muted);
+}
+
+/* Clickable glossary term inside the translated document. Rendered as a
+   real <button> for keyboard/tap access; styled to sit inline in the text. */
+.term-highlight {
+  font: inherit;
+  color: inherit;
+  background: #fef3c7;
+  border: 0;
+  border-radius: 4px;
+  padding: 0 3px;
+  margin: 0;
+  cursor: pointer;
+  text-decoration: underline dotted var(--primary) 2px;
+  text-underline-offset: 3px;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.term-highlight:hover {
+  background: #fde68a;
+}
+
+.term-highlight.active {
+  background: #fcd34d;
+}
+
+.term-highlight:focus-visible {
+  outline: 3px solid var(--primary);
+  outline-offset: 2px;
+}
+
+.term-definition {
+  margin-top: 10px;
+  padding: 12px 14px;
+  border-radius: 10px;
+  background: #fffbeb;
+  border: 1px solid #fcd34d;
+}
+
+.term-definition-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+}
+
+.term-definition-header strong {
+  font-size: 0.98rem;
+  overflow-wrap: anywhere;
+}
+
+.term-definition-body {
+  margin: 6px 0 0;
+  font-size: 0.95rem;
+  overflow-wrap: anywhere;
+}
+
 .disclaimer {
   margin: 18px 0 0;
   font-size: 0.8rem;

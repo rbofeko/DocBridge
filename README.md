@@ -7,7 +7,7 @@ DocBridge helps newcomers and migrants understand letters, forms, bills, and not
    - **Key Deadlines & Amounts Due**
    - **Plain-Language Summary & Action Steps**
    - **Glossary of Unclear Terms** (explaining legal, immigration, tax, housing, and medical jargon)
-   - **Full Translation** of the whole document into the user's chosen language (with RTL support, Read Aloud, Copy, and a **Download translated document** button that saves it as a `.txt` file in that language)
+   - **Full Translation** of the whole document into the user's chosen language (with RTL support, Read Aloud, Copy, and a **Download translated document** button that saves it as a `.txt` file in that language). Country-specific terms that do not translate (e.g. a U.S. **W-2**, **IRS**, **USCIS**) stay as written, are highlighted in the translation, and can be tapped/clicked to see a plain-language definition in the user's language. Copy and Download always stay plain text.
 2. **100% Private Browser-Only Mode (Optional — Zero Server Calls):** Processes everything locally inside the user's browser:
    - Local PDF text extraction (`pdfjs-dist`) and local image/scanned-PDF OCR (`Tesseract.js`)
    - Local WebGPU LLM (`@mlc-ai/web-llm`) on supported browsers, with a zero-download **Instant Offline Analyzer** fallback for urgency, deadlines, amounts, and common bureaucratic terms.

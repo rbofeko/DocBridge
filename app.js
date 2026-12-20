@@ -4,6 +4,7 @@ import {
   detectBrowserCapabilities,
 } from './offline-engine.js';
 import { UI_LANGUAGES, UI_TRANSLATIONS } from './i18n.js';
+import { normalizeGlossary, segmentTextByGlossary } from './glossary-highlight.js';
 
 const STORAGE_KEY_API = 'docbridge_user_gemini_key';
 const STORAGE_KEY_UI_LANG = 'docbridge_ui_lang';
@@ -74,6 +75,11 @@ const els = {
   downloadTranslationBtn: document.getElementById('downloadTranslationBtn'),
   fullTranslationText: document.getElementById('fullTranslationText'),
   extractedSourceText: document.getElementById('extractedSourceText'),
+  termHint: document.getElementById('termHint'),
+  termDefinitionPanel: document.getElementById('termDefinitionPanel'),
+  termDefinitionTitle: document.getElementById('termDefinitionTitle'),
+  termDefinitionBody: document.getElementById('termDefinitionBody'),
+  termDefinitionCloseBtn: document.getElementById('termDefinitionCloseBtn'),
 };
 
 const state = {
@@ -86,6 +92,8 @@ const state = {
   lastPayload: null,
   lastTargetLanguage: '',
   lastResult: null,
+  lastGlossary: [],
+  activeGlossaryIndex: null,
 };
 
 function t(key, vars = {}) {
@@ -321,6 +329,62 @@ function getImportanceLabel(level) {
   return t(keyMap[level] || 'importanceImportant');
 }
 
+function hideTermDefinition({ returnFocus = false } = {}) {
+  const activeBtn = els.fullTranslationText.querySelector('.term-highlight.active');
+  if (activeBtn) {
+    activeBtn.classList.remove('active');
+    activeBtn.setAttribute('aria-expanded', 'false');
+    if (returnFocus) activeBtn.focus();
+  }
+  state.activeGlossaryIndex = null;
+  els.termDefinitionPanel.classList.add('hidden');
+}
+
+function showTermDefinition(glossaryIndex, button) {
+  const entry = state.lastGlossary[glossaryIndex];
+  if (!entry) return;
+  if (state.activeGlossaryIndex === glossaryIndex) {
+    hideTermDefinition();
+    return;
+  }
+  hideTermDefinition();
+  state.activeGlossaryIndex = glossaryIndex;
+  button.classList.add('active');
+  button.setAttribute('aria-expanded', 'true');
+  els.termDefinitionTitle.textContent =
+    entry.translatedTerm && entry.translatedTerm !== entry.originalTerm
+      ? `${entry.originalTerm} → ${entry.translatedTerm}`
+      : entry.originalTerm;
+  els.termDefinitionBody.textContent = entry.explanation;
+  els.termDefinitionPanel.classList.remove('hidden');
+}
+
+// Render the translated document with glossary terms as clickable buttons.
+// Built with text nodes only (never innerHTML), so document text cannot
+// inject markup. Returns true when at least one term was highlighted.
+function renderTranslationWithTerms(text, glossary) {
+  clearList(els.fullTranslationText);
+  const segments = segmentTextByGlossary(text, glossary);
+  let highlighted = false;
+  for (const segment of segments) {
+    if (segment.glossaryIndex === undefined) {
+      els.fullTranslationText.appendChild(document.createTextNode(segment.text));
+      continue;
+    }
+    highlighted = true;
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'term-highlight';
+    btn.textContent = segment.text;
+    btn.setAttribute('aria-expanded', 'false');
+    btn.setAttribute('aria-controls', 'termDefinitionPanel');
+    btn.setAttribute('aria-label', t('termShowDefinition', { term: segment.text }));
+    btn.addEventListener('click', () => showTermDefinition(segment.glossaryIndex, btn));
+    els.fullTranslationText.appendChild(btn);
+  }
+  return highlighted;
+}
+
 function renderResults(payload, targetLanguage) {
   const r = payload.result;
   state.lastPayload = payload;
@@ -397,10 +461,12 @@ function renderResults(payload, targetLanguage) {
   }
 
   clearList(els.glossaryList);
-  const hasGlossary = Array.isArray(r.glossary) && r.glossary.length > 0;
+  const glossary = normalizeGlossary(r.glossary);
+  state.lastGlossary = glossary;
+  const hasGlossary = glossary.length > 0;
   els.glossaryBlock.classList.toggle('hidden', !hasGlossary);
   if (hasGlossary) {
-    for (const item of r.glossary) {
+    for (const item of glossary) {
       const card = document.createElement('div');
       card.className = 'glossary-item';
 
@@ -427,7 +493,9 @@ function renderResults(payload, targetLanguage) {
     }
   }
 
-  els.fullTranslationText.textContent = r.fullTranslation || '';
+  hideTermDefinition();
+  const hasHighlightedTerms = renderTranslationWithTerms(r.fullTranslation || '', glossary);
+  els.termHint.classList.toggle('hidden', !hasHighlightedTerms);
   els.extractedSourceText.textContent = r.extractedSourceText || '';
   els.extractedSourceText.classList.add('hidden');
   els.toggleSourceBtn.textContent = t('showOriginal');
@@ -652,9 +720,21 @@ els.resetAllBtn.addEventListener('click', () => {
   showError('');
   state.lastPayload = null;
   state.lastResult = null;
+  state.lastGlossary = [];
+  hideTermDefinition();
   els.resultsContent.classList.add('hidden');
   els.emptyResults.classList.remove('hidden');
   window.speechSynthesis?.cancel();
+});
+
+els.termDefinitionCloseBtn.addEventListener('click', () => {
+  hideTermDefinition({ returnFocus: true });
+});
+
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape' && state.activeGlossaryIndex !== null) {
+    hideTermDefinition({ returnFocus: true });
+  }
 });
 
 els.toggleSourceBtn.addEventListener('click', () => {
@@ -663,7 +743,8 @@ els.toggleSourceBtn.addEventListener('click', () => {
 });
 
 els.copyTranslationBtn.addEventListener('click', async () => {
-  const text = els.fullTranslationText.textContent || '';
+  // Always copy the plain translation, never the highlighted markup.
+  const text = state.lastResult?.fullTranslation || '';
   if (!text) return;
   try {
     await navigator.clipboard.writeText(text);
