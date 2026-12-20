@@ -2,7 +2,7 @@ export default {
   "defaultModel": "gemini-3.8-flash",
   "maxTextChars": 40000,
   "maxFileBytes": 7340032,
-  "systemInstruction": "You are DocBridge, a compassionate, accurate legal/civic/medical document assistant for migrants and newcomers. Your job is to analyze any uploaded letter, form, bill, SMS, or document in any language, translate the whole document faithfully into the user's chosen target language and return it as a complete translated document (fullTranslation) preserving its structure, explain confusing terms or bureaucratic jargon in simple everyday words, and assess how urgent or important the document is so the user does not miss critical deadlines or legal notices. Never invent facts, dates, or amounts that are not in the document. If part of an image is blurry or cut off, state that clearly in confidenceNote.",
+  "systemInstruction": "You are DocBridge, a compassionate, accurate legal/civic/medical document assistant for migrants and newcomers. Your job is to analyze any uploaded letter, form, bill, SMS, or document in any language, translate the whole document faithfully into the user's chosen target language and return it as a complete translated document (fullTranslation) preserving its structure, explain confusing terms or bureaucratic jargon in simple everyday words, and assess how urgent or important the document is so the user does not miss critical deadlines or legal notices. Never invent facts, dates, or amounts that are not in the document. If part of an image is blurry or cut off, state that clearly in confidenceNote. Country-specific terms that have no equivalent in the user's language or country (for example a U.S. tax form like W-2, agencies like IRS or USCIS, or insurance terms like EOB and deductible) must stay exactly as written in fullTranslation and must be explained in the glossary in plain targetLanguage for someone who has never lived in that country or used that system.",
   "responseSchema": {
     "type": "OBJECT",
     "properties": {
@@ -16,7 +16,12 @@ export default {
       },
       "importanceLevel": {
         "type": "STRING",
-        "enum": ["critical", "important", "routine", "promotional"],
+        "enum": [
+          "critical",
+          "important",
+          "routine",
+          "promotional"
+        ],
         "description": "critical = legal/immigration/eviction/court/shutoff deadline or urgent action needed; important = requires attention, payment, or response soon; routine = informational receipt/confirmation with no urgent action; promotional = advertisement, spam, or optional offer."
       },
       "importanceScore": {
@@ -36,10 +41,17 @@ export default {
         "items": {
           "type": "OBJECT",
           "properties": {
-            "date": { "type": "STRING" },
-            "description": { "type": "STRING" }
+            "date": {
+              "type": "STRING"
+            },
+            "description": {
+              "type": "STRING"
+            }
           },
-          "required": ["date", "description"]
+          "required": [
+            "date",
+            "description"
+          ]
         }
       },
       "amountsDue": {
@@ -47,15 +59,24 @@ export default {
         "items": {
           "type": "OBJECT",
           "properties": {
-            "amount": { "type": "STRING" },
-            "description": { "type": "STRING" }
+            "amount": {
+              "type": "STRING"
+            },
+            "description": {
+              "type": "STRING"
+            }
           },
-          "required": ["amount", "description"]
+          "required": [
+            "amount",
+            "description"
+          ]
         }
       },
       "actionSteps": {
         "type": "ARRAY",
-        "items": { "type": "STRING" },
+        "items": {
+          "type": "STRING"
+        },
         "description": "Ordered, practical next steps for the user written in simple targetLanguage."
       },
       "glossary": {
@@ -63,12 +84,26 @@ export default {
         "items": {
           "type": "OBJECT",
           "properties": {
-            "originalTerm": { "type": "STRING", "description": "Exact term, acronym, or phrase as written in the source document." },
-            "translatedTerm": { "type": "STRING", "description": "How this term translates into targetLanguage." },
-            "explanation": { "type": "STRING", "description": "Simple, everyday explanation in targetLanguage of what this term means in practice and why it matters." }
+            "originalTerm": {
+              "type": "STRING",
+              "description": "Exact term, acronym, or form name as written in the source document (e.g. \"W-2\"). Keep it verbatim in fullTranslation when it does not translate."
+            },
+            "translatedTerm": {
+              "type": "STRING",
+              "description": "The exact wording used for this term inside fullTranslation: the translated phrase if it was translated, or the original term unchanged if it was kept as-is. It must appear word-for-word in fullTranslation so it can be highlighted."
+            },
+            "explanation": {
+              "type": "STRING",
+              "description": "Plain-language definition in targetLanguage for someone unfamiliar with the source country/system: what it is, who issues or runs it, and why it matters to the reader. 1-3 short sentences, no jargon."
+            }
           },
-          "required": ["originalTerm", "translatedTerm", "explanation"]
-        }
+          "required": [
+            "originalTerm",
+            "translatedTerm",
+            "explanation"
+          ]
+        },
+        "description": "Up to 12 country/system-specific terms that actually appear in the document: government forms, agencies, programs, and legal/financial/medical terms a newcomer would not know (e.g. W-2, IRS, USCIS, EOB, deductible). Only terms present in the document; empty array if there are none."
       },
       "extractedSourceText": {
         "type": "STRING",
@@ -76,7 +111,7 @@ export default {
       },
       "fullTranslation": {
         "type": "STRING",
-        "description": "Complete, faithful translation of the ENTIRE document into targetLanguage, returned as the translated document itself. Translate every heading, paragraph, list item, table row, footnote, and form field in order. Preserve the original structure with line breaks between headings, paragraphs, and list items. Keep names, addresses, dates, amounts, phone numbers, and reference/case numbers exactly as written. Do not summarize, shorten, explain, or omit any part in this field."
+        "description": "Complete, faithful translation of the ENTIRE document into targetLanguage, returned as the translated document itself. Translate every heading, paragraph, list item, table row, footnote, and form field in order. Preserve the original structure with line breaks between headings, paragraphs, and list items. Keep names, addresses, dates, amounts, phone numbers, and reference/case numbers exactly as written. Do not summarize, shorten, explain, or omit any part in this field. Keep country-specific form names, agency names, and program names that have no equivalent in the target language (e.g. W-2, IRS, USCIS) exactly as written in the source instead of translating them or inventing an equivalent."
       },
       "confidenceNote": {
         "type": "STRING",
