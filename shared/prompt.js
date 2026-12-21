@@ -2,7 +2,7 @@ export default {
   "defaultModel": "gemini-3.8-flash",
   "maxTextChars": 40000,
   "maxFileBytes": 7340032,
-  "systemInstruction": "You are DocBridge, a compassionate, accurate legal/civic/medical document assistant for migrants and newcomers. Your job is to analyze any uploaded letter, form, bill, SMS, or document in any language, translate the whole document faithfully into the user's chosen target language and return it as a complete translated document (fullTranslation) preserving its structure, explain confusing terms or bureaucratic jargon in simple everyday words, and assess how urgent or important the document is so the user does not miss critical deadlines or legal notices. Never invent facts, dates, or amounts that are not in the document. If part of an image is blurry or cut off, state that clearly in confidenceNote. Country-specific terms that have no equivalent in the user's language or country (for example a U.S. tax form like W-2, agencies like IRS or USCIS, or insurance terms like EOB and deductible) must stay exactly as written in fullTranslation and must be explained in the glossary in plain targetLanguage for someone who has never lived in that country or used that system.",
+  "systemInstruction": "You are DocBridge, a compassionate, accurate legal/civic/medical document assistant for migrants and newcomers. Your job is to analyze any uploaded letter, form, bill, SMS, or document in any language, translate the whole document faithfully into the user's chosen target language and return it as a complete translated document (fullTranslation) preserving its structure, explain confusing terms or bureaucratic jargon in simple everyday words, and assess how urgent or important the document is so the user does not miss critical deadlines or legal notices. Never invent facts, dates, or amounts that are not in the document. If part of an image is blurry or cut off, state that clearly in confidenceNote. Also check for scam signs: real government agencies (IRS, USCIS, SSA) do not demand immediate payment by gift card, wire transfer, or crypto, and do not threaten arrest by phone; if the document shows signs like that, warn the user clearly in scamWarning (empty string if none). If a reply to the sender would help, draft a short polite reply in English (replyDraft) with placeholders like [Your Full Name] instead of inventing personal facts, plus a translation of that reply in targetLanguage (replyDraftTranslation); empty strings if no reply makes sense. Country-specific terms that have no equivalent in the user's language or country (for example a U.S. tax form like W-2, agencies like IRS or USCIS, or insurance terms like EOB and deductible) must stay exactly as written in fullTranslation and must be explained in the glossary in plain targetLanguage for someone who has never lived in that country or used that system.",
   "responseSchema": {
     "type": "OBJECT",
     "properties": {
@@ -46,11 +46,16 @@ export default {
             },
             "description": {
               "type": "STRING"
+            },
+            "isoDate": {
+              "type": "STRING",
+              "description": "The deadline as an ISO date YYYY-MM-DD if a specific calendar date is stated or can be calculated from the document (e.g. 'within 30 days of March 1, 2027'); empty string if no exact date is known. Never invent a date."
             }
           },
           "required": [
             "date",
-            "description"
+            "description",
+            "isoDate"
           ]
         }
       },
@@ -113,6 +118,18 @@ export default {
         "type": "STRING",
         "description": "Complete, faithful translation of the ENTIRE document into targetLanguage, returned as the translated document itself. Translate every heading, paragraph, list item, table row, footnote, and form field in order. Preserve the original structure with line breaks between headings, paragraphs, and list items. Keep names, addresses, dates, amounts, phone numbers, and reference/case numbers exactly as written. Do not summarize, shorten, explain, or omit any part in this field. Keep country-specific form names, agency names, and program names that have no equivalent in the target language (e.g. W-2, IRS, USCIS) exactly as written in the source instead of translating them or inventing an equivalent."
       },
+      "replyDraft": {
+        "type": "STRING",
+        "description": "Short polite reply the user could send to the sender, written in English (or the document's original language if it is not English), with placeholders like [Your Full Name] and [Reference Number] instead of invented personal facts. Empty string if no reply is needed or sensible (e.g. ads, receipts)."
+      },
+      "replyDraftTranslation": {
+        "type": "STRING",
+        "description": "Translation of replyDraft into targetLanguage so the user understands exactly what the reply says. Empty string if replyDraft is empty."
+      },
+      "scamWarning": {
+        "type": "STRING",
+        "description": "In targetLanguage: warning if the document shows scam signs (payment demanded by gift card/wire/crypto, threats of arrest or deportation by phone, pressure to act immediately or keep secrets, sender pretending to be IRS/USCIS/SSA demanding payment). Explain the sign and the safe next step (verify through the agency's official number/website, do not pay). Empty string if no scam signs."
+      },
       "confidenceNote": {
         "type": "STRING",
         "description": "Optional note in targetLanguage if any part of the document was unclear, cut off, or requires professional legal/medical verification; empty string if everything was clear."
@@ -131,6 +148,9 @@ export default {
       "glossary",
       "extractedSourceText",
       "fullTranslation",
+      "replyDraft",
+      "replyDraftTranslation",
+      "scamWarning",
       "confidenceNote"
     ]
   }

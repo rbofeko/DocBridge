@@ -120,6 +120,9 @@ export function normalizeAnalysisResult(raw, fallbackSourceText = '') {
           .map((item) => ({
             [primaryKey]: String(item[primaryKey] || '').trim(),
             description: String(item.description || '').trim(),
+            ...(primaryKey === 'date'
+              ? { isoDate: /^\d{4}-\d{2}-\d{2}$/.test(String(item.isoDate || '').trim()) ? String(item.isoDate).trim() : '' }
+              : {}),
           }))
           .filter((item) => item[primaryKey] || item.description)
       : [];
@@ -139,6 +142,9 @@ export function normalizeAnalysisResult(raw, fallbackSourceText = '') {
     glossary: normalizeGlossary(raw?.glossary),
     extractedSourceText: String(raw?.extractedSourceText || fallbackSourceText || '').trim(),
     fullTranslation: String(raw?.fullTranslation || '').trim(),
+    replyDraft: String(raw?.replyDraft || '').trim().slice(0, 4000),
+    replyDraftTranslation: String(raw?.replyDraftTranslation || '').trim().slice(0, 4000),
+    scamWarning: String(raw?.scamWarning || '').trim().slice(0, 2000),
     confidenceNote: String(raw?.confidenceNote || '').trim(),
   };
 }
