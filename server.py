@@ -149,7 +149,11 @@ def _normalize_pair_list(items: Any, primary_key: str) -> list[dict[str, str]]:
         primary = str(item.get(primary_key) or "").strip()
         desc = str(item.get("description") or "").strip()
         if primary or desc:
-            result.append({primary_key: primary, "description": desc})
+            entry = {primary_key: primary, "description": desc}
+            if primary_key == "date":
+                iso = str(item.get("isoDate") or "").strip()
+                entry["isoDate"] = iso if len(iso) == 10 and iso[4] == "-" and iso[7] == "-" else ""
+            result.append(entry)
     return result
 
 
@@ -205,6 +209,9 @@ def normalize_analysis_result(raw: Any, fallback_source_text: str = "") -> dict[
             raw.get("extractedSourceText") or fallback_source_text or ""
         ).strip(),
         "fullTranslation": str(raw.get("fullTranslation") or "").strip(),
+        "replyDraft": str(raw.get("replyDraft") or "").strip()[:4000],
+        "replyDraftTranslation": str(raw.get("replyDraftTranslation") or "").strip()[:4000],
+        "scamWarning": str(raw.get("scamWarning") or "").strip()[:2000],
         "confidenceNote": str(raw.get("confidenceNote") or "").strip(),
     }
 

@@ -1,3 +1,4 @@
+import { detectScamSignals } from './extras.js';
 const TESSERACT_CDN = 'https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.esm.min.js';
 const PDFJS_CDN = 'https://cdn.jsdelivr.net/npm/pdfjs-dist@4.8.69/build/pdf.min.mjs';
 const PDFJS_WORKER_CDN = 'https://cdn.jsdelivr.net/npm/pdfjs-dist@4.8.69/build/pdf.worker.min.mjs';
@@ -198,10 +199,13 @@ Analyze this document and respond ONLY with a valid JSON object matching these e
   "importanceScore": 1-10,
   "importanceReason": "1-2 sentences in ${targetLanguage}",
   "summary": "2-4 simple sentences in ${targetLanguage}",
-  "deadlines": [{"date": "string", "description": "string in ${targetLanguage}"}],
+  "deadlines": [{"date": "string", "description": "string in ${targetLanguage}", "isoDate": "YYYY-MM-DD or empty"}],
   "amountsDue": [{"amount": "string", "description": "string in ${targetLanguage}"}],
   "actionSteps": ["step 1 in ${targetLanguage}"],
   "glossary": [{"originalTerm": "exact term as written in the document, e.g. W-2", "translatedTerm": "exact wording used for it in fullTranslation (keep the original if it does not translate)", "explanation": "plain definition in ${targetLanguage} for someone new to that country: what it is, who issues it, why it matters"}],
+  "replyDraft": "short polite reply in English with [Your Full Name] placeholders, or empty string if no reply is needed",
+  "replyDraftTranslation": "translation of replyDraft into ${targetLanguage}, or empty string",
+  "scamWarning": "warning in ${targetLanguage} if the document shows scam signs (gift-card/wire payment demands, arrest threats by phone, fake IRS/USCIS payment demands), else empty string",
   "fullTranslation": "complete translation of the ENTIRE document into ${targetLanguage}, every heading/paragraph/list item in order, preserving line breaks, names, dates, amounts and reference numbers; keep country-specific form/agency names with no equivalent (e.g. W-2, IRS, USCIS) exactly as written; do not summarize or omit anything"
 Glossary rules: at most 12 terms, only country/system-specific terms that actually appear in the document (forms, agencies, programs, legal/financial/medical terms).
 }
@@ -373,6 +377,13 @@ export function runHeuristicAnalysis({ text, targetLanguage }) {
         `For a full natural translation into ${targetLanguage}, enable WebGPU local AI (on a supported device) or switch to Cloud AI Mode.`,
       ],
       glossary,
+      replyDraft: '',
+      replyDraftTranslation: '',
+      scamWarning: detectScamSignals(text).length
+        ? 'Warning: this document shows possible scam signs (' +
+          detectScamSignals(text).join('; ') +
+          '). Real government agencies do not demand payment by gift card or wire transfer and do not threaten arrest by phone. Do not pay or call numbers in the letter; verify through the agency official website or number.'
+        : '',
       extractedSourceText: text,
       translationAvailable: false,
       fullTranslation:

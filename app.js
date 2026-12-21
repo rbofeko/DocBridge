@@ -5,6 +5,13 @@ import {
 } from './offline-engine.js';
 import { UI_LANGUAGES, UI_TRANSLATIONS } from './i18n.js';
 import { normalizeGlossary, segmentTextByGlossary } from './glossary-highlight.js';
+import {
+  redactSensitiveText,
+  detectScamSignals,
+  parseDeadlineDate,
+  buildIcs,
+  renderTextPdf,
+} from './extras.js';
 
 const STORAGE_KEY_API = 'docbridge_user_gemini_key';
 const STORAGE_KEY_UI_LANG = 'docbridge_ui_lang';
@@ -37,6 +44,9 @@ const els = {
   dropZone: document.getElementById('dropZone'),
   fileInput: document.getElementById('fileInput'),
   chooseFileBtn: document.getElementById('chooseFileBtn'),
+  cameraInput: document.getElementById('cameraInput'),
+  takePhotoBtn: document.getElementById('takePhotoBtn'),
+  redactionNotice: document.getElementById('redactionNotice'),
   filePreview: document.getElementById('filePreview'),
   imagePreview: document.getElementById('imagePreview'),
   fileNameLabel: document.getElementById('fileNameLabel'),
@@ -59,6 +69,13 @@ const els = {
   engineUsedPill: document.getElementById('engineUsedPill'),
   importanceReason: document.getElementById('importanceReason'),
   confidenceNote: document.getElementById('confidenceNote'),
+  scamWarningBox: document.getElementById('scamWarningBox'),
+  scamWarningText: document.getElementById('scamWarningText'),
+  replyBlock: document.getElementById('replyBlock'),
+  replyDraftText: document.getElementById('replyDraftText'),
+  replyTranslationWrap: document.getElementById('replyTranslationWrap'),
+  replyDraftTranslationText: document.getElementById('replyDraftTranslationText'),
+  copyReplyBtn: document.getElementById('copyReplyBtn'),
   highlightsGrid: document.getElementById('highlightsGrid'),
   deadlinesBox: document.getElementById('deadlinesBox'),
   deadlinesList: document.getElementById('deadlinesList'),
@@ -73,6 +90,8 @@ const els = {
   toggleSourceBtn: document.getElementById('toggleSourceBtn'),
   copyTranslationBtn: document.getElementById('copyTranslationBtn'),
   downloadTranslationBtn: document.getElementById('downloadTranslationBtn'),
+  downloadPdfBtn: document.getElementById('downloadPdfBtn'),
+  speakTranslationBtn: document.getElementById('speakTranslationBtn'),
   fullTranslationText: document.getElementById('fullTranslationText'),
   extractedSourceText: document.getElementById('extractedSourceText'),
   termHint: document.getElementById('termHint'),
@@ -273,13 +292,26 @@ function setSelectedFile(file) {
     return;
   }
 
-  const allowed = new Set(['image/jpeg', 'image/png', 'image/webp', 'application/pdf']);
+  const allowed = new Set(['image/jpeg', 'image/png', 'image/webp', 'image/heic', 'image/heif', 'application/pdf']);
   if (!allowed.has(file.type)) {
     showError(t('errUnsupportedFile'));
     return;
   }
-  if (file.size > 5 * 1024 * 1024) {
+  if (file.size > 5 * 1024 * 1024 && !file.type.startsWith('image/')) {
     showError(t('errFileTooLarge'));
+    return;
+  }
+  if (file.size > 5 * 1024 * 1024) {
+    // Phone photos are often >5 MB: shrink in-browser before sending.
+    compressImageFile(file)
+      .then((smaller) => {
+        if (smaller.size > 5 * 1024 * 1024) {
+          showError(t('errFileTooLarge'));
+          return;
+        }
+        setSelectedFile(smaller);
+      })
+      .catch(() => showError(t('errFileTooLarge')));
     return;
   }
 
@@ -298,6 +330,19 @@ function setSelectedFile(file) {
   } else {
     els.imagePreview.classList.add('hidden');
   }
+}
+
+async function compressImageFile(file) {
+  const bitmap = await createImageBitmap(file);
+  const maxSide = 2200;
+  const scale = Math.min(1, maxSide / Math.max(bitmap.width, bitmap.height));
+  const canvas = document.createElement('canvas');
+  canvas.width = Math.round(bitmap.width * scale);
+  canvas.height = Math.round(bitmap.height * scale);
+  canvas.getContext('2d').drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+  const blob = await new Promise((resolve) => canvas.toBlob(resolve, 'image/jpeg', 0.85));
+  if (!blob) throw new Error('compress failed');
+  return new File([blob], file.name.replace(/\.[^.]+$/, '') + '.jpg', { type: 'image/jpeg' });
 }
 
 function fileToBase64(file) {
@@ -418,6 +463,22 @@ function renderResults(payload, targetLanguage) {
     els.confidenceNote.classList.add('hidden');
   }
 
+  const scamText =
+    r.scamWarning ||
+    (detectScamSignals(r.extractedSourceText || '').length
+      ? 'This document shows possible scam signs: ' +
+        detectScamSignals(r.extractedSourceText || '').join('; ') +
+        '. Real government agencies do not demand payment by gift card or wire transfer and do not threaten arrest by phone. Do not pay; verify through the agency official website.'
+      : '');
+  els.scamWarningText.textContent = scamText;
+  els.scamWarningBox.classList.toggle('hidden', !scamText);
+
+  const hasReply = Boolean(r.replyDraft);
+  els.replyBlock.classList.toggle('hidden', !hasReply);
+  els.replyDraftText.textContent = r.replyDraft || '';
+  els.replyDraftTranslationText.textContent = r.replyDraftTranslation || '';
+  els.replyTranslationWrap.classList.toggle('hidden', !r.replyDraftTranslation);
+
   clearList(els.deadlinesList);
   const hasDeadlines = Array.isArray(r.deadlines) && r.deadlines.length > 0;
   els.deadlinesBox.classList.toggle('hidden', !hasDeadlines);
@@ -428,6 +489,23 @@ function renderResults(payload, targetLanguage) {
       strong.textContent = d.date ? `${d.date}: ` : '';
       li.appendChild(strong);
       li.appendChild(document.createTextNode(d.description || ''));
+      const when = parseDeadlineDate(d.isoDate) || parseDeadlineDate(d.date);
+      if (when) {
+        const calBtn = document.createElement('button');
+        calBtn.type = 'button';
+        calBtn.className = 'ghost-btn small calendar-btn';
+        calBtn.textContent = '📅 ' + t('addToCalendarBtn');
+        calBtn.addEventListener('click', () => {
+          const ics = buildIcs({
+            title: `DocBridge deadline: ${d.description || r.documentType || 'Document'}`,
+            description: `${d.date || ''} ${d.description || ''}\nTranslated with DocBridge (usedocbridge.com). Check the original letter to confirm this date.`,
+            date: when,
+          });
+          downloadBlob(new Blob([ics], { type: 'text/calendar;charset=utf-8' }), 'docbridge-deadline.ics');
+        });
+        li.appendChild(document.createTextNode(' '));
+        li.appendChild(calBtn);
+      }
       els.deadlinesList.appendChild(li);
     }
   }
@@ -502,7 +580,20 @@ function renderResults(payload, targetLanguage) {
   els.toggleSourceBtn.classList.toggle('hidden', !r.extractedSourceText);
   const translationReady = Boolean(r.fullTranslation) && r.translationAvailable !== false;
   els.downloadTranslationBtn.disabled = !translationReady;
+  els.downloadPdfBtn.disabled = !translationReady;
+  els.speakTranslationBtn.disabled = !translationReady;
   els.downloadTranslationBtn.title = translationReady ? '' : t('downloadUnavailable');
+}
+
+function downloadBlob(blob, filename) {
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = filename;
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
 async function analyzeWithCloud({ targetLanguage, hostCountry, text, file }) {
@@ -543,7 +634,16 @@ async function handleAnalyze() {
     return;
   }
 
-  const text = els.documentText.value.trim();
+  const rawText = els.documentText.value.trim();
+  const { text, found: redacted } = redactSensitiveText(rawText);
+  if (redacted.length > 0) {
+    els.redactionNotice.textContent = t('redactedNotice', {
+      items: redacted.map((f) => `${f.label} ×${f.count}`).join(', '),
+    });
+    els.redactionNotice.classList.remove('hidden');
+  } else {
+    els.redactionNotice.classList.add('hidden');
+  }
   const file = state.selectedFile;
   if (!text && !file) {
     showError(t('errNoDocument'));
@@ -675,6 +775,12 @@ els.clearKeyBtn.addEventListener('click', () => {
 });
 
 els.chooseFileBtn.addEventListener('click', () => els.fileInput.click());
+els.takePhotoBtn.addEventListener('click', () => els.cameraInput.click());
+els.cameraInput.addEventListener('change', () => {
+  const file = els.cameraInput.files?.[0];
+  if (file) setSelectedFile(file);
+  els.cameraInput.value = '';
+});
 els.fileInput.addEventListener('change', () => {
   const file = els.fileInput.files?.[0];
   if (file) setSelectedFile(file);
@@ -724,6 +830,7 @@ els.resetAllBtn.addEventListener('click', () => {
   hideTermDefinition();
   els.resultsContent.classList.add('hidden');
   els.emptyResults.classList.remove('hidden');
+  els.redactionNotice.classList.add('hidden');
   window.speechSynthesis?.cancel();
 });
 
@@ -793,6 +900,73 @@ els.speakSummaryBtn.addEventListener('click', () => {
   };
   els.speakSummaryBtn.textContent = t('stopReading');
   window.speechSynthesis.speak(utter);
+});
+
+els.copyReplyBtn.addEventListener('click', async () => {
+  const text = state.lastResult?.replyDraft || '';
+  if (!text) return;
+  try {
+    await navigator.clipboard.writeText(text);
+    els.copyReplyBtn.textContent = t('copiedBtn');
+    setTimeout(() => {
+      els.copyReplyBtn.textContent = t('copyBtn');
+    }, 1500);
+  } catch {
+    showError(t('errGeneric'));
+  }
+});
+
+els.downloadPdfBtn.addEventListener('click', async () => {
+  const text = state.lastResult?.fullTranslation || '';
+  if (!text || state.lastResult?.translationAvailable === false) return;
+  const language = (state.lastTargetLanguage || 'translated')
+    .toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'translated';
+  els.downloadPdfBtn.disabled = true;
+  try {
+    const pdfBytes = await renderTextPdf({
+      title: state.lastResult.documentType || 'Translated document',
+      subtitle: `${state.lastTargetLanguage || ''} • ${new Date().toLocaleDateString()}`,
+      body: text,
+    });
+    downloadBlob(new Blob([pdfBytes], { type: 'application/pdf' }), `translated-document-${language}.pdf`);
+  } catch {
+    showError(t('errGeneric'));
+  } finally {
+    els.downloadPdfBtn.disabled = false;
+  }
+});
+
+const SPEECH_LANGS = {
+  spanish: 'es-ES', french: 'fr-FR', arabic: 'ar-SA', portuguese: 'pt-BR',
+  ukrainian: 'uk-UA', russian: 'ru-RU', 'chinese (simplified)': 'zh-CN',
+  tagalog: 'fil-PH', hindi: 'hi-IN', urdu: 'ur-PK', bengali: 'bn-BD',
+  vietnamese: 'vi-VN', turkish: 'tr-TR', 'persian (farsi)': 'fa-IR',
+  polish: 'pl-PL', 'haitian creole': 'ht-HT', swahili: 'sw-KE',
+  amharic: 'am-ET', somali: 'so-SO', korean: 'ko-KR', nepali: 'ne-NP',
+  burmese: 'my-MM', english: 'en-US', german: 'de-DE',
+};
+
+els.speakTranslationBtn.addEventListener('click', () => {
+  if (!('speechSynthesis' in window) || !state.lastResult?.fullTranslation) return;
+  if (window.speechSynthesis.speaking) {
+    window.speechSynthesis.cancel();
+    els.speakTranslationBtn.textContent = t('readAloud');
+    return;
+  }
+  const lang = SPEECH_LANGS[(state.lastTargetLanguage || '').toLowerCase()] || '';
+  // Speak in sentence-sized chunks; long single utterances get cut off.
+  const chunks = state.lastResult.fullTranslation.match(/[^.!?\n]+[.!?]?/g) || [];
+  els.speakTranslationBtn.textContent = t('stopReading');
+  chunks.slice(0, 200).forEach((chunk, i, arr) => {
+    const utter = new SpeechSynthesisUtterance(chunk.trim());
+    if (lang) utter.lang = lang;
+    if (i === arr.length - 1) {
+      utter.onend = () => {
+        els.speakTranslationBtn.textContent = t('readAloud');
+      };
+    }
+    window.speechSynthesis.speak(utter);
+  });
 });
 
 init();

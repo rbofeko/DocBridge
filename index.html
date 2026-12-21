@@ -3,12 +3,12 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="google-site-verification" content="SBuesiXqL2fxLIpuBmtr3zYnzxYIsMJEO_IKZhChgCg" />
     <title>DocBridge — Document Translator &amp; Plain-Language Guide</title>
     <meta
       name="description"
       content="Translate letters, forms, and bills into your language, get clear definitions of confusing terms, and see how urgent the document is."
     />
+    <meta name="google-site-verification" content="SBuesiXqL2fxLIpuBmtr3zYnzxYIsMJEO_IKZhChgCg" />
     <meta name="google-adsense-account" content="ca-pub-8315329882747811" />
     <link rel="stylesheet" href="/styles.css" />
   </head>
@@ -238,10 +238,20 @@
             <input
               id="fileInput"
               type="file"
-              accept="image/jpeg,image/png,image/webp,application/pdf"
+              accept="image/jpeg,image/png,image/webp,image/heic,image/heif,application/pdf"
+              class="sr-only"
+            />
+            <input
+              id="cameraInput"
+              type="file"
+              accept="image/*"
+              capture="environment"
               class="sr-only"
             />
             <div class="upload-actions">
+              <button type="button" class="primary-btn camera-btn" id="takePhotoBtn" data-i18n="takePhotoBtn">
+                📷 Take a photo of your letter
+              </button>
               <button type="button" class="secondary-btn" id="chooseFileBtn" data-i18n="uploadBtn">
                 Upload Photo or PDF
               </button>
@@ -255,6 +265,13 @@
               </div>
               <button type="button" class="ghost-btn" id="removeFileBtn" data-i18n="removeBtn">Remove</button>
             </div>
+          </div>
+
+          <div class="trust-box" id="trustBox">
+            <p><strong data-i18n="trustTitle">Your document is not stored.</strong>
+            <span data-i18n="trustBody">DocBridge has no database and no accounts. In Cloud AI mode your document is sent to Google Gemini only to translate it, then the result comes back to you. In Private Browser-Only mode nothing leaves your device. Social Security, A-numbers, and card numbers in pasted text are hidden automatically before analysis.</span></p>
+            <p class="hint" data-i18n="trustScam">Watch out for scams: the IRS, USCIS, and Social Security never demand payment by gift card or wire transfer, and never threaten arrest by phone. If a letter says that, do not pay — verify through the agency's official website.</p>
+            <p id="redactionNotice" class="redaction-notice hidden" role="status"></p>
           </div>
 
           <div class="field mt-md">
@@ -315,6 +332,10 @@
             </div>
 
             <div id="confidenceNote" class="status-banner warning hidden"></div>
+            <div id="scamWarningBox" class="scam-box hidden" role="alert">
+              <strong data-i18n="scamTitle">⚠️ Possible scam — be careful</strong>
+              <p id="scamWarningText"></p>
+            </div>
 
             <div id="highlightsGrid" class="highlights-grid hidden">
               <div id="deadlinesBox" class="highlight-box hidden">
@@ -342,6 +363,19 @@
               <ol id="actionStepsList" class="action-list"></ol>
             </div>
 
+            <div class="result-block hidden" id="replyBlock">
+              <div class="block-header">
+                <h3 data-i18n="replyTitle">Reply You Can Send (in English)</h3>
+                <button type="button" class="ghost-btn small" id="copyReplyBtn" data-i18n="copyBtn">Copy</button>
+              </div>
+              <p class="hint" data-i18n="replyHint">Fill in the [brackets] with your information. Check it before you send it.</p>
+              <pre id="replyDraftText" class="doc-text"></pre>
+              <div id="replyTranslationWrap" class="hidden">
+                <h4 data-i18n="replyTranslationTitle">What this reply means in your language</h4>
+                <pre id="replyDraftTranslationText" class="doc-text"></pre>
+              </div>
+            </div>
+
             <div class="result-block" id="glossaryBlock">
               <h3 data-i18n="glossaryTitle">Confusing Terms Explained</h3>
               <div id="glossaryList" class="glossary-grid"></div>
@@ -359,6 +393,12 @@
                   </button>
                   <button type="button" class="ghost-btn small" id="downloadTranslationBtn" data-i18n="downloadBtn">
                     Download translated document
+                  </button>
+                  <button type="button" class="ghost-btn small" id="downloadPdfBtn" data-i18n="downloadPdfBtn">
+                    Download PDF
+                  </button>
+                  <button type="button" class="ghost-btn small" id="speakTranslationBtn" data-i18n="readAloud">
+                    Read Aloud
                   </button>
                 </div>
               </div>
@@ -388,7 +428,9 @@
             <p class="disclaimer" data-i18n="disclaimer">
               DocBridge helps explain documents clearly, but automated translations may contain
               errors. For critical immigration, eviction, court, or medical matters, confirm with
-              a trusted advisor or local legal aid clinic.
+              a trusted advisor or local legal aid clinic. DocBridge is not legal advice.
+              Free immigration legal help:
+              <a href="https://www.justice.gov/eoir/list-pro-bono-legal-service-providers" target="_blank" rel="noopener noreferrer">DOJ list of free legal service providers</a>.
             </p>
           </div>
         </section>
