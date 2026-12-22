@@ -1182,3 +1182,20 @@ details.trust-box[open ] .trust-more { display: none; }
   .analyze-hint.ready { color: #34d399; }
   a { color: var(--primary); }
 }
+
+@media (prefers-color-scheme: dark) {
+  .secondary-btn {
+    background: #1f2430;
+    color: #f3f4f6;
+    border: 1.5px solid #3b4356;
+  }
+  .secondary-btn:hover { background: #262d3d; border-color: #60a5fa; }
+  .primary-btn { background: #2563eb; color: #ffffff; }
+  .primary-btn:hover:not(:disabled) { background: #1d4ed8; }
+  .ghost-btn { color: #cbd5e1; border-color: #3b4356; background: #171a21; }
+  .chip-btn { background: #1f2430; color: #f3f4f6; border-color: #3b4356; }
+  .chip-btn:hover, .upload-zone.dragover { background: #16233d; }
+  .upload-zone { border-color: #3b4356; background: #12151c; }
+  .file-preview { background: #171a21; }
+  .trust-box, .status-banner { color: var(--text); }
+}
