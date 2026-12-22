@@ -13,7 +13,6 @@ import {
   renderTextPdf,
 } from './extras.js';
 
-const STORAGE_KEY_API = 'docbridge_user_gemini_key';
 const STORAGE_KEY_UI_LANG = 'docbridge_ui_lang';
 const RTL_LANGUAGES = new Set(['arabic', 'urdu', 'persian (farsi)', 'persian', 'farsi', 'hebrew']);
 
@@ -32,14 +31,8 @@ const els = {
   modeOfflineBtn: document.getElementById('modeOfflineBtn'),
   cloudStatusBar: document.getElementById('cloudStatusBar'),
   cloudStatusText: document.getElementById('cloudStatusText'),
-  toggleKeyDrawerBtn: document.getElementById('toggleKeyDrawerBtn'),
-  keyDrawer: document.getElementById('keyDrawer'),
-  userApiKey: document.getElementById('userApiKey'),
-  saveKeyBtn: document.getElementById('saveKeyBtn'),
-  clearKeyBtn: document.getElementById('clearKeyBtn'),
   offlinePanel: document.getElementById('offlinePanel'),
   ocrLangSelect: document.getElementById('ocrLangSelect'),
-  offlineAiStrategy: document.getElementById('offlineAiStrategy'),
   browserCapabilityText: document.getElementById('browserCapabilityText'),
   dropZone: document.getElementById('dropZone'),
   fileInput: document.getElementById('fileInput'),
@@ -143,10 +136,6 @@ function setTargetLanguageValue(languageName) {
   }
 }
 
-function getUserApiKey() {
-  return (localStorage.getItem(STORAGE_KEY_API) || '').trim();
-}
-
 function formatBytes(bytes) {
   if (bytes < 1024) return `${bytes} B`;
   if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
@@ -154,14 +143,6 @@ function formatBytes(bytes) {
 }
 
 function updateCloudStatusBanner() {
-  const userKey = getUserApiKey();
-  if (userKey) {
-    els.cloudStatusBar.className = 'status-banner info';
-    els.cloudStatusText.textContent = t('cloudReadyUserKey', {
-      model: state.cloudModel || 'Gemini',
-    });
-    return;
-  }
   if (state.cloudConfigured) {
     els.cloudStatusBar.className = 'status-banner info';
     els.cloudStatusText.textContent = t('cloudReadyServer', {
@@ -258,9 +239,6 @@ function setMode(mode) {
   els.modeCloudBtn.setAttribute('aria-pressed', String(isCloud));
   els.modeOfflineBtn.setAttribute('aria-pressed', String(!isCloud));
   els.cloudStatusBar.classList.toggle('hidden', !isCloud);
-  if (!isCloud) {
-    els.keyDrawer.classList.add('hidden');
-  }
   els.offlinePanel.classList.toggle('hidden', isCloud);
 }
 
@@ -608,10 +586,6 @@ async function analyzeWithCloud({ targetLanguage, hostCountry, text, file }) {
   }
 
   const headers = { 'Content-Type': 'application/json' };
-  const userKey = getUserApiKey();
-  if (userKey) {
-    headers['X-User-Api-Key'] = userKey;
-  }
 
   const response = await fetch('/api/analyze', {
     method: 'POST',
@@ -667,7 +641,7 @@ async function handleAnalyze() {
         targetLanguage,
         hostCountry: els.hostCountry.value.trim(),
         ocrLang: els.ocrLangSelect.value,
-        strategy: els.offlineAiStrategy.value,
+        strategy: 'auto',
         onProgress: (title, detail) => setProgress(true, title, detail),
       });
     }
@@ -686,11 +660,6 @@ function detectDefaultBrowserUiLanguage() {
 }
 
 async function init() {
-  const savedKey = getUserApiKey();
-  if (savedKey) {
-    els.userApiKey.value = savedKey;
-  }
-
   buildLanguageGrid();
 
   const savedUiLang = localStorage.getItem(STORAGE_KEY_UI_LANG);
@@ -752,27 +721,6 @@ els.targetLanguage.addEventListener('change', () => {
 
 els.modeCloudBtn.addEventListener('click', () => setMode('cloud'));
 els.modeOfflineBtn.addEventListener('click', () => setMode('offline'));
-
-els.toggleKeyDrawerBtn.addEventListener('click', () => {
-  els.keyDrawer.classList.toggle('hidden');
-});
-
-els.saveKeyBtn.addEventListener('click', () => {
-  const val = els.userApiKey.value.trim();
-  if (val) {
-    localStorage.setItem(STORAGE_KEY_API, val);
-  } else {
-    localStorage.removeItem(STORAGE_KEY_API);
-  }
-  updateCloudStatusBanner();
-  els.keyDrawer.classList.add('hidden');
-});
-
-els.clearKeyBtn.addEventListener('click', () => {
-  els.userApiKey.value = '';
-  localStorage.removeItem(STORAGE_KEY_API);
-  updateCloudStatusBanner();
-});
 
 els.chooseFileBtn.addEventListener('click', () => els.fileInput.click());
 els.takePhotoBtn.addEventListener('click', () => els.cameraInput.click());
@@ -881,25 +829,13 @@ els.downloadTranslationBtn.addEventListener('click', () => {
 });
 
 els.speakSummaryBtn.addEventListener('click', () => {
-  if (!('speechSynthesis' in window) || !state.lastResult) return;
-  if (window.speechSynthesis.speaking) {
-    window.speechSynthesis.cancel();
-    els.speakSummaryBtn.textContent = t('readAloud');
-    return;
-  }
+  if (!state.lastResult) return;
   const textToSpeak = [
     state.lastResult.importanceReason,
     state.lastResult.summary,
     ...(state.lastResult.actionSteps || []),
-  ]
-    .filter(Boolean)
-    .join('. ');
-  const utter = new SpeechSynthesisUtterance(textToSpeak);
-  utter.onend = () => {
-    els.speakSummaryBtn.textContent = t('readAloud');
-  };
-  els.speakSummaryBtn.textContent = t('stopReading');
-  window.speechSynthesis.speak(utter);
+  ].filter(Boolean).join('. ');
+  speakText(textToSpeak, els.speakSummaryBtn);
 });
 
 els.copyReplyBtn.addEventListener('click', async () => {
@@ -943,30 +879,84 @@ const SPEECH_LANGS = {
   vietnamese: 'vi-VN', turkish: 'tr-TR', 'persian (farsi)': 'fa-IR',
   polish: 'pl-PL', 'haitian creole': 'ht-HT', swahili: 'sw-KE',
   amharic: 'am-ET', somali: 'so-SO', korean: 'ko-KR', nepali: 'ne-NP',
-  burmese: 'my-MM', english: 'en-US', german: 'de-DE',
+  burmese: 'my-MM', english: 'en-US', german: 'de-DE', lingala: 'ln-CD',
 };
 
-els.speakTranslationBtn.addEventListener('click', () => {
-  if (!('speechSynthesis' in window) || !state.lastResult?.fullTranslation) return;
-  if (window.speechSynthesis.speaking) {
-    window.speechSynthesis.cancel();
-    els.speakTranslationBtn.textContent = t('readAloud');
+let speechKeepAlive = null;
+let activeSpeakBtn = null;
+
+function pickVoice(lang) {
+  if (!lang) return null;
+  const voices = window.speechSynthesis.getVoices();
+  const base = lang.split('-')[0].toLowerCase();
+  return (
+    voices.find((v) => v.lang?.toLowerCase() === lang.toLowerCase()) ||
+    voices.find((v) => v.lang?.toLowerCase().startsWith(base)) ||
+    null
+  );
+}
+
+function stopSpeaking() {
+  window.speechSynthesis?.cancel();
+  if (speechKeepAlive) clearInterval(speechKeepAlive);
+  speechKeepAlive = null;
+  if (activeSpeakBtn) activeSpeakBtn.textContent = t('readAloud');
+  activeSpeakBtn = null;
+}
+
+// Read text aloud in the target language, at the speed the user picked
+// next to the button. Sentence chunks + a resume timer work around
+// browsers cutting off long speech.
+function speakText(rawText, btn) {
+  if (!('speechSynthesis' in window)) {
+    showError(t('errGeneric'));
     return;
   }
+  if (window.speechSynthesis.speaking || window.speechSynthesis.pending) {
+    stopSpeaking();
+    return;
+  }
+  const text = String(rawText || '').replace(/\s+/g, ' ').trim();
+  if (!text) return;
   const lang = SPEECH_LANGS[(state.lastTargetLanguage || '').toLowerCase()] || '';
-  // Speak in sentence-sized chunks; long single utterances get cut off.
-  const chunks = state.lastResult.fullTranslation.match(/[^.!?\n]+[.!?]?/g) || [];
-  els.speakTranslationBtn.textContent = t('stopReading');
-  chunks.slice(0, 200).forEach((chunk, i, arr) => {
+  const speedSelect = btn.closest('.block-header')?.querySelector('.speech-speed');
+  const rate = Math.min(2, Math.max(0.5, parseFloat(speedSelect?.value) || 1));
+  const voice = pickVoice(lang);
+  const chunks = text.match(/[^.!?\n]+[.!?]?/g) || [text];
+  activeSpeakBtn = btn;
+  btn.textContent = t('stopReading');
+  chunks.slice(0, 300).forEach((chunk, i, arr) => {
     const utter = new SpeechSynthesisUtterance(chunk.trim());
     if (lang) utter.lang = lang;
+    if (voice) utter.voice = voice;
+    utter.rate = rate;
+    utter.pitch = 1;
     if (i === arr.length - 1) {
-      utter.onend = () => {
-        els.speakTranslationBtn.textContent = t('readAloud');
-      };
+      utter.onend = stopSpeaking;
+      utter.onerror = stopSpeaking;
     }
     window.speechSynthesis.speak(utter);
   });
+  // Chrome pauses long speech after ~15s; nudge it back.
+  speechKeepAlive = setInterval(() => {
+    if (!window.speechSynthesis.speaking) {
+      stopSpeaking();
+      return;
+    }
+    window.speechSynthesis.pause();
+    window.speechSynthesis.resume();
+  }, 10000);
+}
+
+if ('speechSynthesis' in window) {
+  // Voices load async in some browsers; warm the list up.
+  window.speechSynthesis.getVoices();
+  window.speechSynthesis.onvoiceschanged = () => window.speechSynthesis.getVoices();
+}
+
+els.speakTranslationBtn.addEventListener('click', () => {
+  if (!state.lastResult?.fullTranslation) return;
+  speakText(state.lastResult.fullTranslation, els.speakTranslationBtn);
 });
 
 init();

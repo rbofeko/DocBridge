@@ -28,6 +28,7 @@ export function buildUserPrompt({ targetLanguage, hostCountry, text }) {
     `Target language for all explanations, summary, glossary, action steps, and full translation: ${targetLanguage}.`,
     countryContext,
     'Analyze the provided document carefully. Return valid JSON matching the required schema.',
+    'For the glossary, list up to 12 country/system-specific terms that actually appear in the document (forms, agencies, programs, legal/financial/medical terms like W-2, IRS, USCIS, EOB, deductible). Keep untranslatable terms exactly as written inside fullTranslation, set translatedTerm to the exact wording used there, and explain each term in plain target language for someone new to that country.',
     text ? `\n--- DOCUMENT TEXT ---\n${text}\n--- END DOCUMENT TEXT ---` : '',
   ]
     .filter(Boolean)
@@ -82,6 +83,27 @@ export function validateAnalyzeInput(payload) {
   return { targetLanguage, hostCountry, text, file: normalizedFile };
 }
 
+// Cap, dedupe, and tolerate alias field names ({term, definition}) or a
+// missing glossary field so older/partial AI responses still parse cleanly.
+export function normalizeGlossary(rawGlossary) {
+  if (!Array.isArray(rawGlossary)) return [];
+  const seen = new Set();
+  const result = [];
+  for (const g of rawGlossary) {
+    if (!g || typeof g !== 'object') continue;
+    const originalTerm = String(g.originalTerm || g.term || '').trim().slice(0, 120);
+    const translatedTerm = String(g.translatedTerm || '').trim().slice(0, 120);
+    const explanation = String(g.explanation || g.definition || '').trim().slice(0, 1000);
+    if (!originalTerm || !explanation) continue;
+    const key = originalTerm.toLowerCase();
+    if (seen.has(key)) continue;
+    seen.add(key);
+    result.push({ originalTerm, translatedTerm, explanation });
+    if (result.length >= 12) break;
+  }
+  return result;
+}
+
 export function normalizeAnalysisResult(raw, fallbackSourceText = '') {
   const level = VALID_IMPORTANCE.has(raw?.importanceLevel)
     ? raw.importanceLevel
@@ -98,6 +120,9 @@ export function normalizeAnalysisResult(raw, fallbackSourceText = '') {
           .map((item) => ({
             [primaryKey]: String(item[primaryKey] || '').trim(),
             description: String(item.description || '').trim(),
+            ...(primaryKey === 'date'
+              ? { isoDate: /^\d{4}-\d{2}-\d{2}$/.test(String(item.isoDate || '').trim()) ? String(item.isoDate).trim() : '' }
+              : {}),
           }))
           .filter((item) => item[primaryKey] || item.description)
       : [];
@@ -114,18 +139,12 @@ export function normalizeAnalysisResult(raw, fallbackSourceText = '') {
     actionSteps: Array.isArray(raw?.actionSteps)
       ? raw.actionSteps.map((s) => String(s || '').trim()).filter(Boolean)
       : [],
-    glossary: Array.isArray(raw?.glossary)
-      ? raw.glossary
-          .filter((g) => g && typeof g === 'object')
-          .map((g) => ({
-            originalTerm: String(g.originalTerm || '').trim(),
-            translatedTerm: String(g.translatedTerm || '').trim(),
-            explanation: String(g.explanation || '').trim(),
-          }))
-          .filter((g) => g.originalTerm || g.explanation)
-      : [],
+    glossary: normalizeGlossary(raw?.glossary),
     extractedSourceText: String(raw?.extractedSourceText || fallbackSourceText || '').trim(),
     fullTranslation: String(raw?.fullTranslation || '').trim(),
+    replyDraft: String(raw?.replyDraft || '').trim().slice(0, 4000),
+    replyDraftTranslation: String(raw?.replyDraftTranslation || '').trim().slice(0, 4000),
+    scamWarning: String(raw?.scamWarning || '').trim().slice(0, 2000),
     confidenceNote: String(raw?.confidenceNote || '').trim(),
   };
 }

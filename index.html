@@ -78,7 +78,7 @@
             <h2 data-i18n="step1Title">1. Choose Language &amp; Privacy Mode</h2>
           </div>
 
-          <div class="form-row two-col">
+          <div class="form-row">
             <div class="field">
               <label for="targetLanguage" data-i18n="targetLangLabel">Translate &amp; explain in your language</label>
               <select id="targetLanguage">
@@ -165,37 +165,11 @@
 
           <div id="cloudStatusBar" class="status-banner info">
             <span id="cloudStatusText" data-i18n="checkingCloud">Checking Cloud AI availability...</span>
-            <button type="button" class="link-btn" id="toggleKeyDrawerBtn" data-i18n="apiKeyBtn">API Key Settings</button>
           </div>
 
-          <div id="keyDrawer" class="drawer hidden">
-            <label for="userApiKey" data-i18n="apiKeyLabel">Optional: Use your own free Gemini API key (stored only in your browser)</label>
-            <div class="inline-input">
-              <input
-                id="userApiKey"
-                type="password"
-                placeholder="AIza..."
-                autocomplete="off"
-              />
-              <button type="button" class="secondary-btn" id="saveKeyBtn" data-i18n="saveBtn">Save</button>
-              <button type="button" class="ghost-btn" id="clearKeyBtn" data-i18n="clearBtn">Clear</button>
-            </div>
-            <p class="hint">
-              <span data-i18n="apiKeyHintPrefix">Get a free key at Google AI Studio if the public server quota is busy or unconfigured.</span>
-              <a
-                href="https://www.how2shout.com/how-to/how-to-get-google-gemini-api-key.html"
-                target="_blank"
-                rel="noopener noreferrer"
-                class="link-btn"
-                data-i18n="apiKeyGuideLink"
-              >
-                How to get &amp; add an API key
-              </a>
-            </p>
-          </div>
 
           <div id="offlinePanel" class="drawer hidden">
-            <div class="form-row two-col">
+            <div class="form-row">
               <div class="field">
                 <label for="ocrLangSelect" data-i18n="ocrLangLabel">Document original language (for photo/PDF OCR)</label>
                 <select id="ocrLangSelect">
@@ -209,14 +183,6 @@
                   <option value="rus">Russian</option>
                   <option value="ukr">Ukrainian</option>
                   <option value="chi_sim">Chinese (Simplified)</option>
-                </select>
-              </div>
-              <div class="field">
-                <label for="offlineAiStrategy" data-i18n="offlineEngineLabel">In-browser analysis engine</label>
-                <select id="offlineAiStrategy">
-                  <option value="auto" data-i18n="offlineAuto">Auto (WebGPU AI if supported, else Instant Analyzer)</option>
-                  <option value="webgpu" data-i18n="offlineWebgpu">Force Local WebGPU LLM (~950 MB download once)</option>
-                  <option value="heuristic" data-i18n="offlineHeuristic">Instant Offline Analyzer (0 MB download)</option>
                 </select>
               </div>
             </div>
@@ -351,6 +317,15 @@
             <div class="result-block">
               <div class="block-header">
                 <h3 data-i18n="summaryTitle">What This Means (Simple Summary)</h3>
+                <label class="speed-label">Speed
+                  <select class="speech-speed" aria-label="Reading speed">
+                    <option value="0.7">Slow</option>
+                    <option value="0.9">A little slow</option>
+                    <option value="1" selected>Normal</option>
+                    <option value="1.25">Fast</option>
+                    <option value="1.5">Very fast</option>
+                  </select>
+                </label>
                 <button type="button" class="ghost-btn small" id="speakSummaryBtn" data-i18n="readAloud">
                   Read Aloud
                 </button>
@@ -369,7 +344,7 @@
                 <button type="button" class="ghost-btn small" id="copyReplyBtn" data-i18n="copyBtn">Copy</button>
               </div>
               <p class="hint" data-i18n="replyHint">Fill in the [brackets] with your information. Check it before you send it.</p>
-              <pre id="replyDraftText" class="doc-text"></pre>
+              <pre id="replyDraftText" class="doc-text letter-paper"></pre>
               <div id="replyTranslationWrap" class="hidden">
                 <h4 data-i18n="replyTranslationTitle">What this reply means in your language</h4>
                 <pre id="replyDraftTranslationText" class="doc-text"></pre>
@@ -397,7 +372,16 @@
                   <button type="button" class="ghost-btn small" id="downloadPdfBtn" data-i18n="downloadPdfBtn">
                     Download PDF
                   </button>
-                  <button type="button" class="ghost-btn small" id="speakTranslationBtn" data-i18n="readAloud">
+                  <label class="speed-label">Speed
+                  <select class="speech-speed" aria-label="Reading speed">
+                    <option value="0.7">Slow</option>
+                    <option value="0.9">A little slow</option>
+                    <option value="1" selected>Normal</option>
+                    <option value="1.25">Fast</option>
+                    <option value="1.5">Very fast</option>
+                  </select>
+                </label>
+                <button type="button" class="ghost-btn small" id="speakTranslationBtn" data-i18n="readAloud">
                     Read Aloud
                   </button>
                 </div>
@@ -406,7 +390,7 @@
                 Tap a highlighted term to see what it means.
               </p>
               <div class="translation-split">
-                <pre id="fullTranslationText" class="doc-text"></pre>
+                <pre id="fullTranslationText" class="doc-text letter-paper"></pre>
                 <pre id="extractedSourceText" class="doc-text source-text hidden"></pre>
               </div>
               <div id="termDefinitionPanel" class="term-definition hidden" role="region" aria-live="polite">
