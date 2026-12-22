@@ -105,6 +105,7 @@ const state = {
   mode: 'cloud',
   selectedFile: null,
   cloudConfigured: false,
+  cloudChecked: false,
   cloudModel: '',
   hasWebGPU: false,
   lastPayload: null,
@@ -149,6 +150,10 @@ function formatBytes(bytes) {
 }
 
 function updateCloudStatusBanner() {
+  if (!state.cloudChecked) {
+    els.cloudStatusBar.classList.add('hidden');
+    return;
+  }
   if (state.cloudConfigured) {
     // Ready state needs no banner; only warn when cloud is unavailable.
     els.cloudStatusBar.classList.add('hidden');
@@ -702,6 +707,7 @@ async function init() {
   } catch {
     state.cloudConfigured = false;
   }
+  state.cloudChecked = true;
   updateCloudStatusBanner();
 
   const caps = await detectBrowserCapabilities();

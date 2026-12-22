@@ -1061,3 +1061,13 @@ button {
   0%, 100% { transform: translateY(0); opacity: 0.5; }
   50% { transform: translateY(-6px); opacity: 1; }
 }
+
+/* Prevent sideways overflow on phones */
+html, body { overflow-x: hidden; }
+.main-grid > *, .card, .result-block, .translation-split { min-width: 0; }
+@media (max-width: 960px) {
+  .main-grid { grid-template-columns: minmax(0, 1fr); }
+  .letter-paper { max-width: 100%; }
+  .doc-text { overflow-x: hidden; }
+  img, pre, textarea, select, input { max-width: 100%; }
+}
