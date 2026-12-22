@@ -144,10 +144,8 @@ function formatBytes(bytes) {
 
 function updateCloudStatusBanner() {
   if (state.cloudConfigured) {
-    els.cloudStatusBar.className = 'status-banner info';
-    els.cloudStatusText.textContent = t('cloudReadyServer', {
-      model: state.cloudModel || 'Gemini free tier',
-    });
+    // Ready state needs no banner; only warn when cloud is unavailable.
+    els.cloudStatusBar.classList.add('hidden');
   } else {
     els.cloudStatusBar.className = 'status-banner warning';
     els.cloudStatusText.textContent = t('cloudMissingKey');
@@ -238,7 +236,7 @@ function setMode(mode) {
   els.modeOfflineBtn.classList.toggle('active', !isCloud);
   els.modeCloudBtn.setAttribute('aria-pressed', String(isCloud));
   els.modeOfflineBtn.setAttribute('aria-pressed', String(!isCloud));
-  els.cloudStatusBar.classList.toggle('hidden', !isCloud);
+  els.cloudStatusBar.classList.toggle('hidden', !isCloud || state.cloudConfigured);
   els.offlinePanel.classList.toggle('hidden', isCloud);
 }
 
