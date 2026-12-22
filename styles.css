@@ -1134,3 +1134,51 @@ details.trust-box[open ] .trust-more { display: none; }
   }
   .submit-row .primary-btn { flex: 1; min-height: 52px; font-size: 1rem; }
 }
+
+/* Dark mode follows the phone/computer setting */
+:root { color-scheme: light; }
+@media (prefers-color-scheme: dark) {
+  :root {
+    color-scheme: dark;
+    --bg: #000000;
+    --surface: #111318;
+    --surface-subtle: #171a21;
+    --border: #2a2f3a;
+    --text: #f3f4f6;
+    --muted: #a7b0c0;
+    --primary: #60a5fa;
+    --primary-hover: #93c5fd;
+    --critical-bg: #2a1215;
+    --critical-border: #7f1d1d;
+    --critical-text: #fecaca;
+    --important-bg: #2a2110;
+    --important-border: #92400e;
+    --important-text: #fde68a;
+    --routine-bg: #0c241c;
+    --routine-border: #065f46;
+    --routine-text: #a7f3d0;
+    --promo-bg: #171a21;
+    --promo-border: #2a2f3a;
+    --promo-text: #d1d5db;
+    --shadow: 0 4px 20px rgba(0,0,0,0.5);
+  }
+  body { background: #000; }
+  .lang-switch-btn, .modal-card,
+  input[type="text"], input[type="password"], select, textarea,
+  .speed-label select { background: #171a21; color: var(--text); }
+  .lang-switch-btn:hover, .lang-choice-btn:hover,
+  .mode-btn.active, .progress-box { background: #16233d; }
+  .lang-choice-btn.selected { background: #1e3a5f; }
+  .privacy-pill { background: #0c241c; color: #a7f3d0; border-color: #065f46; }
+  .progress-box { border-color: #1e40af; color: #bfdbfe; }
+  .source-text { background: #171a21; color: #cbd5e1; }
+  .term-highlight { background: #4a3806; color: #fde68a; }
+  .term-highlight:hover { background: #5c4708; }
+  .term-highlight.active { background: #715a0a; }
+  .loading-card { background: #111318; }
+  /* Letter stays paper-white in both modes, like a real sheet */
+  .letter-paper, .loading-doc { background: #fffdf7; color: #1f2937; }
+  .submit-row .clear-btn { color: #f87171; }
+  .analyze-hint.ready { color: #34d399; }
+  a { color: var(--primary); }
+}
