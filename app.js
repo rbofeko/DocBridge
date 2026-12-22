@@ -1001,3 +1001,25 @@ els.speakTranslationBtn.addEventListener('click', () => {
 });
 
 init();
+
+
+// Share DocBridge: native share sheet (WhatsApp, Instagram, Messenger, Messages...)
+async function shareDocBridge() {
+  const shareData = {
+    title: 'DocBridge',
+    text: 'DocBridge translates letters and documents into your language, explains confusing terms, and tells you how urgent they are. Free, no account.',
+    url: 'https://www.usedocbridge.com/',
+  };
+  if (navigator.share) {
+    try { await navigator.share(shareData); } catch (e) { /* user cancelled */ }
+    return;
+  }
+  try {
+    await navigator.clipboard.writeText(shareData.text + ' ' + shareData.url);
+    alert('Link copied — paste it in WhatsApp, Instagram, or Messenger to share.');
+  } catch (e) {
+    prompt('Copy this link to share:', shareData.url);
+  }
+}
+document.getElementById('shareSiteBtn')?.addEventListener('click', shareDocBridge);
+document.getElementById('shareSiteBtn2')?.addEventListener('click', shareDocBridge);
