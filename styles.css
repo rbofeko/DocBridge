@@ -1071,3 +1071,11 @@ html, body { overflow-x: hidden; }
   .doc-text { overflow-x: hidden; }
   img, pre, textarea, select, input { max-width: 100%; }
 }
+
+/* Result header buttons wrap on phones instead of clipping */
+.block-header { flex-wrap: wrap; gap: 8px; }
+.inline-actions { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+@media (max-width: 640px) {
+  .inline-actions { width: 100%; }
+  .inline-actions .ghost-btn, .inline-actions .speed-label { flex: 0 1 auto; }
+}
