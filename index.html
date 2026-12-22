@@ -73,7 +73,7 @@
       </header>
 
       <main class="main-grid">
-        <section class="card controls-card" aria-label="Document input and settings">
+        <section class="card controls-card" id="controlsCard" aria-label="Document input and settings">
           <div class="section-header">
             <h2 data-i18n="step1Title">1. Choose Language &amp; Privacy Mode</h2>
           </div>
@@ -284,6 +284,7 @@
           </div>
 
           <div id="resultsContent" class="hidden">
+            <button type="button" class="ghost-btn back-to-input-btn" id="backToInputBtn">&#8592; Translate another document</button>
             <div id="importanceBanner" class="importance-banner">
               <div class="importance-top">
                 <span id="importanceBadge" class="badge"></span>
@@ -445,5 +446,20 @@
     </footer>
 
     <script type="module" src="/app.js"></script>
+      <div id="loadingOverlay" class="loading-overlay hidden" aria-live="polite" aria-label="Analyzing your document">
+      <div class="loading-card">
+        <div class="loading-doc" aria-hidden="true">
+          <span class="loading-line w80"></span>
+          <span class="loading-line w95"></span>
+          <span class="loading-line w65"></span>
+          <span class="loading-line w90"></span>
+          <span class="loading-line w50"></span>
+          <span class="loading-scan"></span>
+        </div>
+        <strong id="loadingTitle">Reading your document...</strong>
+        <p class="hint" id="loadingDetail">Translating and checking for deadlines</p>
+        <div class="loading-dots" aria-hidden="true"><span></span><span></span><span></span></div>
+      </div>
+    </div>
   </body>
 </html>

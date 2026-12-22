@@ -92,6 +92,12 @@ const els = {
   termDefinitionTitle: document.getElementById('termDefinitionTitle'),
   termDefinitionBody: document.getElementById('termDefinitionBody'),
   termDefinitionCloseBtn: document.getElementById('termDefinitionCloseBtn'),
+  controlsCard: document.getElementById('controlsCard'),
+  resultsCard: document.getElementById('resultsCard'),
+  backToInputBtn: document.getElementById('backToInputBtn'),
+  loadingOverlay: document.getElementById('loadingOverlay'),
+  loadingTitle: document.getElementById('loadingTitle'),
+  loadingDetail: document.getElementById('loadingDetail'),
 };
 
 const state = {
@@ -255,6 +261,22 @@ function setProgress(active, title = '', detail = '') {
   els.progressBox.classList.toggle('hidden', !active);
   els.progressTitle.textContent = title;
   els.progressDetail.textContent = detail;
+  // Full-screen in-between animation while the document is analyzed.
+  els.loadingOverlay.classList.toggle('hidden', !active);
+  if (active) {
+    if (title) els.loadingTitle.textContent = title;
+    els.loadingDetail.textContent = detail || 'Translating and checking for deadlines';
+  }
+}
+
+function showResultsView() {
+  document.body.classList.add('showing-results');
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+
+function showInputView() {
+  document.body.classList.remove('showing-results');
+  window.scrollTo({ top: 0, behavior: 'smooth' });
 }
 
 function setSelectedFile(file) {
@@ -414,6 +436,7 @@ function renderResults(payload, targetLanguage) {
 
   els.emptyResults.classList.add('hidden');
   els.resultsContent.classList.remove('hidden');
+  showResultsView();
 
   const isRtl = RTL_LANGUAGES.has(targetLanguage.toLowerCase());
   els.resultsContent.dir = isRtl ? 'rtl' : 'ltr';
@@ -766,7 +789,10 @@ document.querySelectorAll('[data-sample]').forEach((btn) => {
 
 els.analyzeBtn.addEventListener('click', handleAnalyze);
 
+els.backToInputBtn.addEventListener('click', showInputView);
+
 els.resetAllBtn.addEventListener('click', () => {
+  showInputView();
   setSelectedFile(null);
   els.documentText.value = '';
   showError('');
