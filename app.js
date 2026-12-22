@@ -98,6 +98,7 @@ const els = {
   loadingOverlay: document.getElementById('loadingOverlay'),
   loadingTitle: document.getElementById('loadingTitle'),
   loadingDetail: document.getElementById('loadingDetail'),
+  analyzeHint: document.getElementById('analyzeHint'),
 };
 
 const state = {
@@ -286,6 +287,7 @@ function showInputView() {
 
 function setSelectedFile(file) {
   showError('');
+  setTimeout(() => window.__updateAnalyzeHint?.(), 0);
   if (!file) {
     state.selectedFile = null;
     els.fileInput.value = '';
@@ -749,6 +751,15 @@ els.targetLanguage.addEventListener('change', () => {
 els.modeCloudBtn.addEventListener('click', () => setMode('cloud'));
 els.modeOfflineBtn.addEventListener('click', () => setMode('offline'));
 
+function updateAnalyzeHint() {
+  const ready = Boolean(state.selectedFile) || els.documentText.value.trim().length > 0;
+  els.analyzeHint.textContent = ready
+    ? 'Ready — tap Analyze & Translate Document.'
+    : 'Add a photo, PDF, or paste text above to continue.';
+  els.analyzeHint.classList.toggle('ready', ready);
+}
+window.__updateAnalyzeHint = updateAnalyzeHint;
+els.documentText.addEventListener('input', updateAnalyzeHint);
 els.chooseFileBtn.addEventListener('click', () => els.fileInput.click());
 els.takePhotoBtn.addEventListener('click', () => els.cameraInput.click());
 els.cameraInput.addEventListener('change', () => {

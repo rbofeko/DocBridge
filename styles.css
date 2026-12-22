@@ -1097,3 +1097,40 @@ details.trust-box .trust-more {
   white-space: nowrap;
 }
 details.trust-box[open ] .trust-more { display: none; }
+
+/* UX tips pass (Dec 21 reel): obvious selected state, separate destructive,
+   main button stays put on phones, readable line length */
+.mode-btn { position: relative; }
+.mode-btn.active {
+  border: 2px solid var(--primary);
+  box-shadow: 0 0 0 2px rgba(29,78,216,0.18);
+}
+.mode-btn.active::after {
+  content: "\2713";
+  position: absolute;
+  top: 8px; right: 10px;
+  width: 20px; height: 20px;
+  border-radius: 50%;
+  background: var(--primary);
+  color: #fff;
+  font-size: 13px;
+  font-weight: 700;
+  display: flex; align-items: center; justify-content: center;
+}
+.submit-row { align-items: center; }
+.submit-row .clear-btn { margin-left: auto; color: #b91c1c; }
+.analyze-hint { margin-top: 8px; }
+.analyze-hint.ready { color: #047857; font-weight: 600; }
+.summary-text, .importance-reason, .action-list { max-width: 68ch; }
+@media (max-width: 960px) {
+  .submit-row {
+    position: sticky;
+    bottom: 0;
+    background: var(--surface);
+    padding: 12px 0 calc(12px + env(safe-area-inset-bottom));
+    margin-top: 18px;
+    border-top: 1px solid var(--border);
+    z-index: 20;
+  }
+  .submit-row .primary-btn { flex: 1; min-height: 52px; font-size: 1rem; }
+}
