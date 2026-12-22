@@ -1079,3 +1079,21 @@ html, body { overflow-x: hidden; }
   .inline-actions { width: 100%; }
   .inline-actions .ghost-btn, .inline-actions .speed-label { flex: 0 1 auto; }
 }
+
+/* Collapsible trust box: one line until tapped */
+details.trust-box summary {
+  cursor: pointer;
+  list-style: none;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+}
+details.trust-box summary::-webkit-details-marker { display: none; }
+details.trust-box .trust-more {
+  font-size: 0.85rem;
+  color: var(--primary);
+  font-weight: 600;
+  white-space: nowrap;
+}
+details.trust-box[open ] .trust-more { display: none; }

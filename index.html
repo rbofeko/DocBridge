@@ -233,12 +233,13 @@
             </div>
           </div>
 
-          <div class="trust-box" id="trustBox">
-            <p><strong data-i18n="trustTitle">Your document is not stored.</strong>
+          <details class="trust-box" id="trustBox">
+            <summary><strong data-i18n="trustTitle">Your document is not stored.</strong> <span class="trust-more">Tap to learn more</span></summary>
+            <p>
             <span data-i18n="trustBody">DocBridge has no database and no accounts. In Cloud AI mode your document is sent to Google Gemini only to translate it, then the result comes back to you. In Private Browser-Only mode nothing leaves your device. Social Security, A-numbers, and card numbers in pasted text are hidden automatically before analysis.</span></p>
             <p class="hint" data-i18n="trustScam">Watch out for scams: the IRS, USCIS, and Social Security never demand payment by gift card or wire transfer, and never threaten arrest by phone. If a letter says that, do not pay — verify through the agency's official website.</p>
-            <p id="redactionNotice" class="redaction-notice hidden" role="status"></p>
-          </div>
+          </details>
+          <p id="redactionNotice" class="redaction-notice hidden" role="status"></p>
 
           <div class="field mt-md">
             <label for="documentText" data-i18n="pasteLabel">Or paste text from a letter, email, or SMS</label>
