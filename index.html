@@ -240,20 +240,11 @@
           <details class="trust-box" id="trustBox">
             <summary><strong data-i18n="trustTitle">Your document is not stored.</strong> <span class="trust-more">Tap to learn more</span></summary>
             <p>
-            <span data-i18n="trustBody">DocBridge has no database and no accounts. In Cloud AI mode your document is sent to Google Gemini only to translate it, then the result comes back to you. In Private Browser-Only mode nothing leaves your device. Social Security, A-numbers, and card numbers in pasted text are hidden automatically before analysis.</span></p>
+            <span data-i18n="trustBody">DocBridge has no database and no accounts. In Cloud AI mode your document is sent to Google Gemini only to translate it, then the result comes back to you. In Private Browser-Only mode nothing leaves your device. Social Security, A-numbers, and card numbers in your document are hidden automatically before analysis.</span></p>
             <p class="hint" data-i18n="trustScam">Watch out for scams: the IRS, USCIS, and Social Security never demand payment by gift card or wire transfer, and never threaten arrest by phone. If a letter says that, do not pay — verify through the agency's official website.</p>
           </details>
           <p id="redactionNotice" class="redaction-notice hidden" role="status"></p>
 
-          <div class="field mt-md">
-            <label for="documentText" data-i18n="pasteLabel">Or paste text from a letter, email, or SMS</label>
-            <textarea
-              id="documentText"
-              rows="7"
-              data-i18n-placeholder="pastePlaceholder"
-              placeholder="Paste the document text here in any language..."
-            ></textarea>
-          </div>
 
           <div class="submit-row">
             <button type="button" class="primary-btn" id="analyzeBtn" data-i18n="analyzeBtn">
@@ -261,7 +252,7 @@
             </button>
             <button type="button" class="ghost-btn clear-btn" id="resetAllBtn" data-i18n="clearBtn">Clear</button>
           </div>
-          <p class="hint analyze-hint" id="analyzeHint">Add a photo, PDF, or paste text above to continue.</p>
+          <p class="hint analyze-hint" id="analyzeHint">Add a photo or PDF above, or try a sample, to continue.</p>
 
           <div id="progressBox" class="progress-box hidden" aria-live="polite">
             <div class="spinner" aria-hidden="true"></div>
@@ -279,7 +270,7 @@
             <div class="empty-icon" aria-hidden="true">&#128196;</div>
             <h2 data-i18n="emptyTitle">Your plain-language guide appears here</h2>
             <p data-i18n="emptyIntro">
-              Upload a photo, PDF, or text in any language. DocBridge will tell you:
+              Upload a photo or PDF in any language. DocBridge will tell you:
             </p>
             <ul>
               <li data-i18n="emptyBullet1">How urgent or important the document is</li>

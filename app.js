@@ -45,7 +45,6 @@ const els = {
   fileNameLabel: document.getElementById('fileNameLabel'),
   fileSizeLabel: document.getElementById('fileSizeLabel'),
   removeFileBtn: document.getElementById('removeFileBtn'),
-  documentText: document.getElementById('documentText'),
   analyzeBtn: document.getElementById('analyzeBtn'),
   resetAllBtn: document.getElementById('resetAllBtn'),
   progressBox: document.getElementById('progressBox'),
@@ -105,6 +104,7 @@ const state = {
   uiLang: 'en',
   mode: 'cloud',
   selectedFile: null,
+  sampleText: '',
   cloudConfigured: false,
   cloudChecked: false,
   cloudModel: '',
@@ -286,6 +286,7 @@ function showInputView() {
 }
 
 function setSelectedFile(file) {
+  if (file) state.sampleText = '';
   showError('');
   setTimeout(() => window.__updateAnalyzeHint?.(), 0);
   if (!file) {
@@ -636,7 +637,7 @@ async function handleAnalyze() {
     return;
   }
 
-  const rawText = els.documentText.value.trim();
+  const rawText = state.sampleText.trim();
   const { text, found: redacted } = redactSensitiveText(rawText);
   if (redacted.length > 0) {
     els.redactionNotice.textContent = t('redactedNotice', {
@@ -752,14 +753,13 @@ els.modeCloudBtn.addEventListener('click', () => setMode('cloud'));
 els.modeOfflineBtn.addEventListener('click', () => setMode('offline'));
 
 function updateAnalyzeHint() {
-  const ready = Boolean(state.selectedFile) || els.documentText.value.trim().length > 0;
+  const ready = Boolean(state.selectedFile) || state.sampleText.trim().length > 0;
   els.analyzeHint.textContent = ready
     ? 'Ready — tap Analyze & Translate Document.'
-    : 'Add a photo, PDF, or paste text above to continue.';
+    : 'Add a photo or PDF above, or try a sample, to continue.';
   els.analyzeHint.classList.toggle('ready', ready);
 }
 window.__updateAnalyzeHint = updateAnalyzeHint;
-els.documentText.addEventListener('input', updateAnalyzeHint);
 els.chooseFileBtn.addEventListener('click', () => els.fileInput.click());
 els.takePhotoBtn.addEventListener('click', () => els.cameraInput.click());
 els.cameraInput.addEventListener('change', () => {
@@ -797,10 +797,11 @@ document.querySelectorAll('[data-sample]').forEach((btn) => {
     const sample = SAMPLE_DOCUMENTS[btn.dataset.sample];
     if (!sample) return;
     setSelectedFile(null);
-    els.documentText.value = sample.text;
+    state.sampleText = sample.text;
     els.hostCountry.value = sample.country;
     els.ocrLangSelect.value = sample.ocrLang;
     showError('');
+    updateAnalyzeHint();
   });
 });
 
@@ -811,7 +812,7 @@ els.backToInputBtn.addEventListener('click', showInputView);
 els.resetAllBtn.addEventListener('click', () => {
   showInputView();
   setSelectedFile(null);
-  els.documentText.value = '';
+  state.sampleText = '';
   showError('');
   state.lastPayload = null;
   state.lastResult = null;
