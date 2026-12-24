@@ -463,6 +463,39 @@ textarea {
   min-width: 0;
 }
 
+.file-preview-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.file-preview-list .file-preview { margin-top: 0; }
+.file-preview-list { margin-top: 12px; }
+
+.page-pager {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 14px;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--surface-subtle, #f8fafc);
+}
+.page-pager.hidden { display: none; }
+.page-pager-label {
+  flex: 1;
+  min-width: 0;
+  text-align: center;
+  font-weight: 600;
+  font-size: 0.92rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.page-pager button:disabled { opacity: 0.45; cursor: default; }
+.page-error-notice { margin-bottom: 14px; }
+
 .file-meta strong {
   display: block;
   font-size: 0.9rem;
@@ -942,6 +975,12 @@ button {
   font-family: Georgia, 'Times New Roman', serif;
   font-size: 1.02rem;
   line-height: 1.75;
+  /* Mirror the original letter line by line: keep every line break and
+     leading-space indent, but still wrap long lines on small screens. */
+  white-space: pre-wrap;
+  overflow-wrap: break-word;
+  tab-size: 4;
+  box-sizing: border-box;
   max-height: none;
   overflow-y: visible;
 }

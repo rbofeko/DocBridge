@@ -14,6 +14,7 @@ import {
 } from './extras.js';
 
 const STORAGE_KEY_UI_LANG = 'docbridge_ui_lang';
+const MAX_PAGES = 10;
 const RTL_LANGUAGES = new Set(['arabic', 'urdu', 'persian (farsi)', 'persian', 'farsi', 'hebrew']);
 
 const els = {
@@ -40,11 +41,12 @@ const els = {
   cameraInput: document.getElementById('cameraInput'),
   takePhotoBtn: document.getElementById('takePhotoBtn'),
   redactionNotice: document.getElementById('redactionNotice'),
-  filePreview: document.getElementById('filePreview'),
-  imagePreview: document.getElementById('imagePreview'),
-  fileNameLabel: document.getElementById('fileNameLabel'),
-  fileSizeLabel: document.getElementById('fileSizeLabel'),
-  removeFileBtn: document.getElementById('removeFileBtn'),
+  filePreviewList: document.getElementById('filePreviewList'),
+  pagePager: document.getElementById('pagePager'),
+  prevPageBtn: document.getElementById('prevPageBtn'),
+  nextPageBtn: document.getElementById('nextPageBtn'),
+  pagePagerLabel: document.getElementById('pagePagerLabel'),
+  pageErrorNotice: document.getElementById('pageErrorNotice'),
   analyzeBtn: document.getElementById('analyzeBtn'),
   resetAllBtn: document.getElementById('resetAllBtn'),
   progressBox: document.getElementById('progressBox'),
@@ -103,8 +105,12 @@ const els = {
 const state = {
   uiLang: 'en',
   mode: 'cloud',
-  selectedFile: null,
+  selectedFiles: [],
+  previewUrls: [],
   sampleText: '',
+  pageResults: [],
+  pageFailures: [],
+  currentPageIndex: 0,
   cloudConfigured: false,
   cloudChecked: false,
   cloudModel: '',
@@ -196,8 +202,10 @@ function applyUiLanguage(langCode, { syncTarget = false } = {}) {
   updateCloudStatusBanner();
   updateBrowserCapabilityText();
 
+  renderFilePreviews();
   if (state.lastPayload) {
     renderResults(state.lastPayload, state.lastTargetLanguage);
+    updatePager();
   }
 }
 
@@ -285,57 +293,104 @@ function showInputView() {
   window.scrollTo({ top: 0, behavior: 'smooth' });
 }
 
-function setSelectedFile(file) {
-  if (file) state.sampleText = '';
+function renderFilePreviews() {
+  for (const url of state.previewUrls) URL.revokeObjectURL(url);
+  state.previewUrls = [];
+  clearList(els.filePreviewList);
+  els.filePreviewList.classList.toggle('hidden', state.selectedFiles.length === 0);
+
+  state.selectedFiles.forEach((file, index) => {
+    const row = document.createElement('div');
+    row.className = 'file-preview';
+
+    if (file.type.startsWith('image/')) {
+      const img = document.createElement('img');
+      img.alt = `Page ${index + 1} preview`;
+      const url = URL.createObjectURL(file);
+      state.previewUrls.push(url);
+      img.src = url;
+      row.appendChild(img);
+    }
+
+    const meta = document.createElement('div');
+    meta.className = 'file-meta';
+    const name = document.createElement('strong');
+    name.textContent = `Page ${index + 1} — ${file.name}`;
+    const size = document.createElement('span');
+    size.className = 'hint';
+    size.textContent = formatBytes(file.size) + (file.type === 'application/pdf' ? ' · PDF' : '');
+    meta.appendChild(name);
+    meta.appendChild(size);
+    row.appendChild(meta);
+
+    const removeBtn = document.createElement('button');
+    removeBtn.type = 'button';
+    removeBtn.className = 'ghost-btn';
+    removeBtn.textContent = t('removeBtn');
+    removeBtn.setAttribute('aria-label', `Remove page ${index + 1}: ${file.name}`);
+    removeBtn.addEventListener('click', () => {
+      state.selectedFiles.splice(index, 1);
+      renderFilePreviews();
+      updateAnalyzeHint();
+    });
+    row.appendChild(removeBtn);
+
+    els.filePreviewList.appendChild(row);
+  });
+}
+
+function clearSelectedFiles() {
+  state.selectedFiles = [];
+  els.fileInput.value = '';
+  els.cameraInput.value = '';
+  renderFilePreviews();
+  updateAnalyzeHint();
+}
+
+// Add one or more pages (camera tap, file picker, or drag & drop), keeping
+// the order they were added in. Each file keeps the existing type/size
+// validation and phone-photo compression.
+async function addFiles(fileList) {
+  const files = Array.from(fileList || []);
+  if (!files.length) return;
+  state.sampleText = '';
   showError('');
-  setTimeout(() => window.__updateAnalyzeHint?.(), 0);
-  if (!file) {
-    state.selectedFile = null;
-    els.fileInput.value = '';
-    els.filePreview.classList.add('hidden');
-    els.imagePreview.classList.add('hidden');
-    els.imagePreview.removeAttribute('src');
-    return;
-  }
 
   const allowed = new Set(['image/jpeg', 'image/png', 'image/webp', 'image/heic', 'image/heif', 'application/pdf']);
-  if (!allowed.has(file.type)) {
-    showError(t('errUnsupportedFile'));
-    return;
-  }
-  if (file.size > 5 * 1024 * 1024 && !file.type.startsWith('image/')) {
-    showError(t('errFileTooLarge'));
-    return;
-  }
-  if (file.size > 5 * 1024 * 1024) {
-    // Phone photos are often >5 MB: shrink in-browser before sending.
-    compressImageFile(file)
-      .then((smaller) => {
-        if (smaller.size > 5 * 1024 * 1024) {
-          showError(t('errFileTooLarge'));
-          return;
-        }
-        setSelectedFile(smaller);
-      })
-      .catch(() => showError(t('errFileTooLarge')));
-    return;
+  const errors = [];
+  for (const file of files) {
+    if (state.selectedFiles.length >= MAX_PAGES) {
+      errors.push(`You can add up to ${MAX_PAGES} pages at a time. Extra pages were not added.`);
+      break;
+    }
+    if (!allowed.has(file.type)) {
+      errors.push(`${file.name}: ${t('errUnsupportedFile')}`);
+      continue;
+    }
+    if (file.size > 5 * 1024 * 1024 && !file.type.startsWith('image/')) {
+      errors.push(`${file.name}: ${t('errFileTooLarge')}`);
+      continue;
+    }
+    let toAdd = file;
+    if (file.size > 5 * 1024 * 1024) {
+      // Phone photos are often >5 MB: shrink in-browser before sending.
+      try {
+        toAdd = await compressImageFile(file);
+      } catch {
+        errors.push(`${file.name}: ${t('errFileTooLarge')}`);
+        continue;
+      }
+      if (toAdd.size > 5 * 1024 * 1024) {
+        errors.push(`${file.name}: ${t('errFileTooLarge')}`);
+        continue;
+      }
+    }
+    state.selectedFiles.push(toAdd);
   }
 
-  state.selectedFile = file;
-  els.fileNameLabel.textContent = file.name;
-  els.fileSizeLabel.textContent = formatBytes(file.size);
-  els.filePreview.classList.remove('hidden');
-
-  if (file.type.startsWith('image/')) {
-    const reader = new FileReader();
-    reader.onload = () => {
-      els.imagePreview.src = String(reader.result || '');
-      els.imagePreview.classList.remove('hidden');
-    };
-    reader.readAsDataURL(file);
-  } else {
-    els.imagePreview.classList.add('hidden');
-  }
+  renderFilePreviews();
+  updateAnalyzeHint();
+  if (errors.length) showError(errors.join(' '));
 }
 
 async function compressImageFile(file) {
@@ -592,6 +647,36 @@ function renderResults(payload, targetLanguage) {
   els.downloadTranslationBtn.title = translationReady ? '' : t('downloadUnavailable');
 }
 
+function updatePager() {
+  const total = state.pageResults.length;
+  els.pagePager.classList.toggle('hidden', total <= 1);
+  if (total > 1) {
+    const current = state.pageResults[state.currentPageIndex];
+    els.pagePagerLabel.textContent =
+      `Page ${state.currentPageIndex + 1} of ${total} — ${current.fileName}`;
+    els.prevPageBtn.disabled = state.currentPageIndex === 0;
+    els.nextPageBtn.disabled = state.currentPageIndex >= total - 1;
+  }
+  if (state.pageFailures.length) {
+    els.pageErrorNotice.textContent = state.pageFailures
+      .map((f) => `Page ${f.pageNumber} (${f.fileName}) could not be analyzed and was skipped.`)
+      .join(' ');
+    els.pageErrorNotice.classList.remove('hidden');
+  } else {
+    els.pageErrorNotice.textContent = '';
+    els.pageErrorNotice.classList.add('hidden');
+  }
+}
+
+function showPage(index) {
+  const total = state.pageResults.length;
+  if (!total) return;
+  state.currentPageIndex = Math.min(Math.max(index, 0), total - 1);
+  renderResults(state.pageResults[state.currentPageIndex].payload, state.lastTargetLanguage);
+  updatePager();
+  els.resultsCard.scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+
 function downloadBlob(blob, filename) {
   const url = URL.createObjectURL(blob);
   const link = document.createElement('a');
@@ -603,8 +688,12 @@ function downloadBlob(blob, filename) {
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
-async function analyzeWithCloud({ targetLanguage, hostCountry, text, file }) {
-  setProgress(true, t('progressCloudTitle'), t('progressCloudDetail'));
+async function analyzeWithCloud({ targetLanguage, hostCountry, text, file, progressLabel = '' }) {
+  setProgress(
+    true,
+    progressLabel ? `${progressLabel} — ${t('progressCloudTitle')}` : t('progressCloudTitle'),
+    t('progressCloudDetail'),
+  );
 
   const payload = { targetLanguage, hostCountry, text };
   if (file) {
@@ -647,39 +736,78 @@ async function handleAnalyze() {
   } else {
     els.redactionNotice.classList.add('hidden');
   }
-  const file = state.selectedFile;
-  if (!text && !file) {
+  const files = state.selectedFiles.slice();
+  if (!text && !files.length) {
     showError(t('errNoDocument'));
     return;
   }
 
+  // One entry per page; the sample-text flow stays a single page.
+  const pages = files.length
+    ? files.map((file, i) => ({ file, text: '', fileName: file.name, pageNumber: i + 1 }))
+    : [{ file: null, text, fileName: 'Sample letter', pageNumber: 1 }];
+
+  const results = [];
+  const failures = [];
   try {
-    let resultPayload;
-    if (state.mode === 'cloud') {
-      resultPayload = await analyzeWithCloud({
-        targetLanguage,
-        hostCountry: els.hostCountry.value.trim(),
-        text,
-        file,
-      });
-    } else {
-      setProgress(true, t('progressOfflineTitle'), t('progressOfflineDetail'));
-      resultPayload = await analyzeDocumentOffline({
-        file,
-        text,
-        targetLanguage,
-        hostCountry: els.hostCountry.value.trim(),
-        ocrLang: els.ocrLangSelect.value,
-        strategy: 'auto',
-        onProgress: (title, detail) => setProgress(true, title, detail),
-      });
+    for (let i = 0; i < pages.length; i += 1) {
+      const page = pages[i];
+      const progressLabel = pages.length > 1 ? `Page ${i + 1} of ${pages.length}` : '';
+      try {
+        let resultPayload;
+        if (state.mode === 'cloud') {
+          resultPayload = await analyzeWithCloud({
+            targetLanguage,
+            hostCountry: els.hostCountry.value.trim(),
+            text: page.text,
+            file: page.file,
+            progressLabel,
+          });
+        } else {
+          setProgress(
+            true,
+            progressLabel ? `${progressLabel} — ${t('progressOfflineTitle')}` : t('progressOfflineTitle'),
+            t('progressOfflineDetail'),
+          );
+          resultPayload = await analyzeDocumentOffline({
+            file: page.file,
+            text: page.text,
+            targetLanguage,
+            hostCountry: els.hostCountry.value.trim(),
+            ocrLang: els.ocrLangSelect.value,
+            strategy: 'auto',
+            onProgress: (title, detail) =>
+              setProgress(true, progressLabel ? `${progressLabel} — ${title}` : title, detail),
+          });
+        }
+        results.push({ payload: resultPayload, fileName: page.fileName, pageNumber: page.pageNumber });
+      } catch (err) {
+        // Keep the pages that worked; report this one instead of losing all.
+        failures.push({
+          pageNumber: page.pageNumber,
+          fileName: page.fileName,
+          message: err?.message || t('errGeneric'),
+        });
+      }
     }
-    renderResults(resultPayload, targetLanguage);
-  } catch (err) {
-    showError(err?.message || t('errGeneric'));
   } finally {
     setProgress(false);
   }
+
+  if (!results.length) {
+    showError(
+      failures
+        .map((f) => `Page ${f.pageNumber} (${f.fileName}): ${f.message}`)
+        .join(' ') || t('errGeneric'),
+    );
+    return;
+  }
+
+  state.pageResults = results;
+  state.pageFailures = failures;
+  state.currentPageIndex = 0;
+  renderResults(results[0].payload, targetLanguage);
+  updatePager();
 }
 
 function detectDefaultBrowserUiLanguage() {
@@ -753,25 +881,26 @@ els.modeCloudBtn.addEventListener('click', () => setMode('cloud'));
 els.modeOfflineBtn.addEventListener('click', () => setMode('offline'));
 
 function updateAnalyzeHint() {
-  const ready = Boolean(state.selectedFile) || state.sampleText.trim().length > 0;
+  const ready = state.selectedFiles.length > 0 || state.sampleText.trim().length > 0;
   els.analyzeHint.textContent = ready
-    ? 'Ready — tap Analyze & Translate Document.'
-    : 'Add a photo or PDF above, or try a sample, to continue.';
+    ? state.selectedFiles.length > 1
+      ? `Ready — ${state.selectedFiles.length} pages. Tap Analyze & Translate Document.`
+      : 'Ready — tap Analyze & Translate Document.'
+    : 'Add photos or PDFs above, or try a sample, to continue.';
   els.analyzeHint.classList.toggle('ready', ready);
 }
 window.__updateAnalyzeHint = updateAnalyzeHint;
 els.chooseFileBtn.addEventListener('click', () => els.fileInput.click());
 els.takePhotoBtn.addEventListener('click', () => els.cameraInput.click());
 els.cameraInput.addEventListener('change', () => {
-  const file = els.cameraInput.files?.[0];
-  if (file) setSelectedFile(file);
+  // One photo per tap; tapping again adds the next page.
+  addFiles(els.cameraInput.files);
   els.cameraInput.value = '';
 });
 els.fileInput.addEventListener('change', () => {
-  const file = els.fileInput.files?.[0];
-  if (file) setSelectedFile(file);
+  addFiles(els.fileInput.files);
+  els.fileInput.value = '';
 });
-els.removeFileBtn.addEventListener('click', () => setSelectedFile(null));
 
 ['dragenter', 'dragover'].forEach((evt) => {
   els.dropZone.addEventListener(evt, (e) => {
@@ -788,15 +917,14 @@ els.removeFileBtn.addEventListener('click', () => setSelectedFile(null));
 });
 
 els.dropZone.addEventListener('drop', (e) => {
-  const file = e.dataTransfer?.files?.[0];
-  if (file) setSelectedFile(file);
+  addFiles(e.dataTransfer?.files);
 });
 
 document.querySelectorAll('[data-sample]').forEach((btn) => {
   btn.addEventListener('click', () => {
     const sample = SAMPLE_DOCUMENTS[btn.dataset.sample];
     if (!sample) return;
-    setSelectedFile(null);
+    clearSelectedFiles();
     state.sampleText = sample.text;
     els.hostCountry.value = sample.country;
     els.ocrLangSelect.value = sample.ocrLang;
@@ -809,10 +937,18 @@ els.analyzeBtn.addEventListener('click', handleAnalyze);
 
 els.backToInputBtn.addEventListener('click', showInputView);
 
+els.prevPageBtn.addEventListener('click', () => showPage(state.currentPageIndex - 1));
+els.nextPageBtn.addEventListener('click', () => showPage(state.currentPageIndex + 1));
+
 els.resetAllBtn.addEventListener('click', () => {
   showInputView();
-  setSelectedFile(null);
+  clearSelectedFiles();
   state.sampleText = '';
+  state.pageResults = [];
+  state.pageFailures = [];
+  state.currentPageIndex = 0;
+  updatePager();
+  updateAnalyzeHint();
   showError('');
   state.lastPayload = null;
   state.lastResult = null;

@@ -209,6 +209,7 @@
               id="fileInput"
               type="file"
               accept="image/jpeg,image/png,image/webp,image/heic,image/heif,application/pdf"
+              multiple
               class="sr-only"
             />
             <input
@@ -225,16 +226,9 @@
               <button type="button" class="secondary-btn" id="chooseFileBtn" data-i18n="uploadBtn">
                 Upload Photo or PDF
               </button>
-              <span class="hint" data-i18n="uploadHint">JPG, PNG, WEBP, or PDF up to 5 MB (or drag &amp; drop here)</span>
+              <span class="hint" data-i18n="uploadHint">Add up to 10 pages: JPG, PNG, WEBP, or PDF up to 5 MB each. Tap the camera again for each page, or drag &amp; drop here.</span>
             </div>
-            <div id="filePreview" class="file-preview hidden">
-              <img id="imagePreview" class="hidden" alt="Uploaded document preview" />
-              <div class="file-meta">
-                <strong id="fileNameLabel"></strong>
-                <span id="fileSizeLabel" class="hint"></span>
-              </div>
-              <button type="button" class="ghost-btn" id="removeFileBtn" data-i18n="removeBtn">Remove</button>
-            </div>
+            <div id="filePreviewList" class="file-preview-list hidden" aria-label="Selected pages"></div>
           </div>
 
           <details class="trust-box" id="trustBox">
@@ -252,7 +246,7 @@
             </button>
             <button type="button" class="ghost-btn clear-btn" id="resetAllBtn" data-i18n="clearBtn">Clear</button>
           </div>
-          <p class="hint analyze-hint" id="analyzeHint">Add a photo or PDF above, or try a sample, to continue.</p>
+          <p class="hint analyze-hint" id="analyzeHint">Add photos or PDFs above, or try a sample, to continue.</p>
 
           <div id="progressBox" class="progress-box hidden" aria-live="polite">
             <div class="spinner" aria-hidden="true"></div>
@@ -282,6 +276,12 @@
 
           <div id="resultsContent" class="hidden">
             <button type="button" class="ghost-btn back-to-input-btn" id="backToInputBtn">&#8592; Translate another document</button>
+            <div id="pagePager" class="page-pager hidden">
+              <button type="button" class="ghost-btn small" id="prevPageBtn">&#8592; Previous</button>
+              <span id="pagePagerLabel" class="page-pager-label"></span>
+              <button type="button" class="ghost-btn small" id="nextPageBtn">Next &#8594;</button>
+            </div>
+            <div id="pageErrorNotice" class="status-banner warning page-error-notice hidden" role="status"></div>
             <div id="importanceBanner" class="importance-banner">
               <div class="importance-top">
                 <span id="importanceBadge" class="badge"></span>

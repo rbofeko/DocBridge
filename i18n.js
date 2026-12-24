@@ -64,7 +64,7 @@ export const UI_TRANSLATIONS = {
     replyTranslationTitle: 'What this reply means in your language',
     downloadPdfBtn: 'Download PDF',
     addToCalendarBtn: 'Add to calendar',
-    uploadHint: 'JPG, PNG, WEBP, or PDF up to 5 MB (or drag & drop here)',
+    uploadHint: 'Add up to 10 pages: JPG, PNG, WEBP, or PDF up to 5 MB each. Tap the camera again for each page, or drag & drop here.',
     removeBtn: 'Remove',
     pasteLabel: 'Or paste text from a letter, email, or SMS',
     pastePlaceholder: 'Paste the document text here in any language...',
