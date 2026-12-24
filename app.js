@@ -14,11 +14,43 @@ import {
 } from './extras.js';
 
 const STORAGE_KEY_UI_LANG = 'docbridge_ui_lang';
+const STORAGE_KEY_GUIDE_DONE = 'docbridge_guide_done';
 const MAX_PAGES = 10;
 const RTL_LANGUAGES = new Set(['arabic', 'urdu', 'persian (farsi)', 'persian', 'farsi', 'hebrew']);
 
 const els = {
   languageModal: document.getElementById('languageModal'),
+  welcomeLangStep: document.getElementById('welcomeLangStep'),
+  welcomeChoiceStep: document.getElementById('welcomeChoiceStep'),
+  welcomeTitle: document.getElementById('welcomeTitle'),
+  welcomeSub: document.getElementById('welcomeSub'),
+  welcomeWatchBtn: document.getElementById('welcomeWatchBtn'),
+  welcomeSkipBtn: document.getElementById('welcomeSkipBtn'),
+  welcomeChangeLangBtn: document.getElementById('welcomeChangeLangBtn'),
+  howToUseBtn: document.getElementById('howToUseBtn'),
+  howToUseLabel: document.getElementById('howToUseLabel'),
+  guideOverlay: document.getElementById('guideOverlay'),
+  guideStage: document.getElementById('guideStage'),
+  guideCaption: document.getElementById('guideCaption'),
+  guideCounter: document.getElementById('guideCounter'),
+  guideCloseBtn: document.getElementById('guideCloseBtn'),
+  guideProgressFill: document.getElementById('guideProgressFill'),
+  guideDots: document.getElementById('guideDots'),
+  guideControls: document.getElementById('guideControls'),
+  guidePrevBtn: document.getElementById('guidePrevBtn'),
+  guidePrevLabel: document.getElementById('guidePrevLabel'),
+  guidePlayPauseBtn: document.getElementById('guidePlayPauseBtn'),
+  guideNextBtn: document.getElementById('guideNextBtn'),
+  guideNextLabel: document.getElementById('guideNextLabel'),
+  guideRestartBtn: document.getElementById('guideRestartBtn'),
+  guideRestartLabel: document.getElementById('guideRestartLabel'),
+  guideMuteBtn: document.getElementById('guideMuteBtn'),
+  guideMuteLabel: document.getElementById('guideMuteLabel'),
+  guideEnd: document.getElementById('guideEnd'),
+  guideStartBtn: document.getElementById('guideStartBtn'),
+  guideAgainBtn: document.getElementById('guideAgainBtn'),
+  guideMockAnalyze: document.getElementById('guideMockAnalyze'),
+  guideMockNext: document.getElementById('guideMockNext'),
   closeLangModalBtn: document.getElementById('closeLangModalBtn'),
   openLangModalBtn: document.getElementById('openLangModalBtn'),
   currentUiLangLabel: document.getElementById('currentUiLangLabel'),
@@ -120,7 +152,274 @@ const state = {
   lastResult: null,
   lastGlossary: [],
   activeGlossaryIndex: null,
+  welcomeFlow: false,
 };
+
+// --- First-visit how-to guide -------------------------------------------
+// Animated in-browser tutorial (plays like a short video) with spoken
+// narration in the visitor's language via speechSynthesis. The voice
+// itself speaks the selected language: each UI language maps to a BCP-47
+// locale, we pick a device voice matching that locale/language, and set
+// utterance.lang to the locale. We never assign a non-matching (e.g.
+// English) voice to non-English text; if the device has no matching
+// voice, utterance.lang is still set (some browsers synthesize anyway)
+// and the on-screen captions carry the guide.
+const GUIDE_LOCALES = {
+  en: 'en-US', es: 'es-ES', ar: 'ar-SA', fr: 'fr-FR', pt: 'pt-BR',
+  uk: 'uk-UA', ru: 'ru-RU', zh: 'zh-CN', hi: 'hi-IN', tl: 'fil-PH',
+  vi: 'vi-VN', ur: 'ur-PK', ht: 'ht-HT', tr: 'tr-TR',
+};
+
+const GUIDE_STRINGS = {
+  en: {
+    howToUse: 'How to use', welcomeTitle: 'New here?',
+    welcomeSub: 'Watch a short video in your language to learn how DocBridge works.',
+    watch: '▶ Watch how it works (45 seconds)', skip: 'Skip — start translating',
+    change: 'Change language', close: 'Skip', start: 'Start translating',
+    again: 'Watch again', play: 'Play', pause: 'Pause', restart: 'Restart',
+    mute: 'Mute', unmute: 'Unmute', next: 'Next', prev: 'Previous',
+    lines: [
+      'Welcome to DocBridge. We translate your letters and explain them in simple words.',
+      'First, take a photo of your letter. Make sure all the words are clear.',
+      'If your mail has more pages, tap the camera again to add each page.',
+      'Choose your language, then tap Analyze and Translate.',
+      "Your translation keeps the same lines as your letter. Tap Next to see the next page.",
+      "You also get deadlines, word meanings, read-aloud, and a download. That's it!",
+    ],
+  },
+  es: {
+    howToUse: 'Cómo usarlo', welcomeTitle: '¿Primera vez aquí?',
+    welcomeSub: 'Mira un video corto en tu idioma para aprender a usar DocBridge.',
+    watch: '▶ Mira cómo funciona (45 segundos)', skip: 'Saltar — empezar a traducir',
+    change: 'Cambiar idioma', close: 'Saltar', start: 'Empezar a traducir',
+    again: 'Ver otra vez', play: 'Reproducir', pause: 'Pausa', restart: 'Reiniciar',
+    mute: 'Silenciar', unmute: 'Activar sonido', next: 'Siguiente', prev: 'Anterior',
+    lines: [
+      'Bienvenido a DocBridge. Traducimos tus cartas y te las explicamos con palabras simples.',
+      'Primero, toma una foto de tu carta. Asegúrate de que se vean bien todas las palabras.',
+      'Si tu correo tiene más páginas, toca la cámara otra vez para agregar cada página.',
+      'Elige tu idioma y toca Analizar y traducir.',
+      'Tu traducción mantiene las mismas líneas que tu carta. Toca Siguiente para ver la otra página.',
+      'También recibes fechas importantes, el significado de palabras, lectura en voz alta y descarga. ¡Eso es todo!',
+    ],
+  },
+  ar: {
+    howToUse: 'كيفية الاستخدام', welcomeTitle: 'هل هذه أول مرة لك هنا؟',
+    welcomeSub: 'شاهد فيديو قصيرًا بلغتك لتتعلم كيفية استخدام DocBridge.',
+    watch: '▶ شاهد كيف يعمل (45 ثانية)', skip: 'تخطي — ابدأ الترجمة',
+    change: 'تغيير اللغة', close: 'تخطي', start: 'ابدأ الترجمة',
+    again: 'شاهد مرة أخرى', play: 'تشغيل', pause: 'إيقاف مؤقت', restart: 'إعادة البدء',
+    mute: 'كتم الصوت', unmute: 'تشغيل الصوت', next: 'التالي', prev: 'السابق',
+    lines: [
+      'مرحبًا بك في DocBridge. نترجم رسائلك ونشرحها بكلمات بسيطة.',
+      'أولاً، التقط صورة لرسالتك. تأكد من أن جميع الكلمات واضحة.',
+      'إذا كان بريدك يحتوي على صفحات أخرى، اضغط على الكاميرا مرة أخرى لإضافة كل صفحة.',
+      'اختر لغتك، ثم اضغط على تحليل وترجمة.',
+      'تحافظ ترجمتك على نفس سطور رسالتك. اضغط على التالي لرؤية الصفحة التالية.',
+      'ستحصل أيضًا على المواعيد النهائية ومعاني الكلمات والقراءة بصوت عالٍ والتنزيل. هذا كل شيء!',
+    ],
+  },
+  fr: {
+    howToUse: "Comment l'utiliser", welcomeTitle: 'Première fois ici ?',
+    welcomeSub: 'Regardez une courte vidéo dans votre langue pour apprendre à utiliser DocBridge.',
+    watch: '▶ Voir comment ça marche (45 secondes)', skip: 'Passer — commencer à traduire',
+    change: 'Changer de langue', close: 'Passer', start: 'Commencer à traduire',
+    again: 'Revoir', play: 'Lecture', pause: 'Pause', restart: 'Recommencer',
+    mute: 'Couper le son', unmute: 'Activer le son', next: 'Suivant', prev: 'Précédent',
+    lines: [
+      'Bienvenue sur DocBridge. Nous traduisons vos lettres et nous vous les expliquons avec des mots simples.',
+      "D'abord, prenez une photo de votre lettre. Assurez-vous que tous les mots sont bien lisibles.",
+      "Si votre courrier a plusieurs pages, touchez encore l'appareil photo pour ajouter chaque page.",
+      'Choisissez votre langue, puis touchez Analyser et traduire.',
+      'Votre traduction garde les mêmes lignes que votre lettre. Touchez Suivant pour voir la page suivante.',
+      "Vous recevez aussi les dates importantes, le sens des mots, la lecture à voix haute et le téléchargement. C'est tout !",
+    ],
+  },
+  pt: {
+    howToUse: 'Como usar', welcomeTitle: 'Primeira vez aqui?',
+    welcomeSub: 'Assista a um vídeo curto no seu idioma para aprender a usar o DocBridge.',
+    watch: '▶ Veja como funciona (45 segundos)', skip: 'Pular — começar a traduzir',
+    change: 'Mudar idioma', close: 'Pular', start: 'Começar a traduzir',
+    again: 'Assistir de novo', play: 'Reproduzir', pause: 'Pausar', restart: 'Reiniciar',
+    mute: 'Silenciar', unmute: 'Ativar som', next: 'Próximo', prev: 'Anterior',
+    lines: [
+      'Bem-vindo ao DocBridge. Traduzimos suas cartas e explicamos tudo com palavras simples.',
+      'Primeiro, tire uma foto da sua carta. Veja se todas as palavras estão bem visíveis.',
+      'Se a sua correspondência tiver mais páginas, toque na câmera de novo para adicionar cada página.',
+      'Escolha o seu idioma e toque em Analisar e traduzir.',
+      'A sua tradução mantém as mesmas linhas da sua carta. Toque em Próximo para ver a página seguinte.',
+      'Você também recebe prazos, o significado das palavras, leitura em voz alta e download. É só isso!',
+    ],
+  },
+  uk: {
+    howToUse: 'Як користуватися', welcomeTitle: 'Ви тут вперше?',
+    welcomeSub: 'Перегляньте коротке відео своєю мовою, щоб навчитися користуватися DocBridge.',
+    watch: '▶ Дивитися, як це працює (45 секунд)', skip: 'Пропустити — почати переклад',
+    change: 'Змінити мову', close: 'Пропустити', start: 'Почати переклад',
+    again: 'Дивитися ще раз', play: 'Відтворити', pause: 'Пауза', restart: 'Спочатку',
+    mute: 'Вимкнути звук', unmute: 'Увімкнути звук', next: 'Далі', prev: 'Назад',
+    lines: [
+      'Ласкаво просимо до DocBridge. Ми перекладаємо ваші листи й пояснюємо їх простими словами.',
+      'Спочатку сфотографуйте свій лист. Переконайтеся, що всі слова добре видно.',
+      'Якщо у вашій пошті є ще сторінки, натисніть камеру ще раз, щоб додати кожну сторінку.',
+      'Виберіть свою мову, а потім натисніть «Аналізувати й перекласти».',
+      'Ваш переклад зберігає ті самі рядки, що й ваш лист. Натисніть «Далі», щоб побачити наступну сторінку.',
+      'Ви також отримаєте важливі дати, значення слів, читання вголос і завантаження. Оце й усе!',
+    ],
+  },
+  ru: {
+    howToUse: 'Как пользоваться', welcomeTitle: 'Вы здесь впервые?',
+    welcomeSub: 'Посмотрите короткое видео на вашем языке, чтобы научиться пользоваться DocBridge.',
+    watch: '▶ Посмотреть, как это работает (45 секунд)', skip: 'Пропустить — начать перевод',
+    change: 'Сменить язык', close: 'Пропустить', start: 'Начать перевод',
+    again: 'Посмотреть ещё раз', play: 'Играть', pause: 'Пауза', restart: 'Сначала',
+    mute: 'Выключить звук', unmute: 'Включить звук', next: 'Далее', prev: 'Назад',
+    lines: [
+      'Добро пожаловать в DocBridge. Мы переводим ваши письма и объясняем их простыми словами.',
+      'Сначала сфотографируйте своё письмо. Убедитесь, что все слова хорошо видны.',
+      'Если в вашей почте есть ещё страницы, нажмите камеру ещё раз, чтобы добавить каждую страницу.',
+      'Выберите свой язык, а затем нажмите «Анализировать и перевести».',
+      'Ваш перевод сохраняет те же строки, что и ваше письмо. Нажмите «Далее», чтобы увидеть следующую страницу.',
+      'Вы также получите важные даты, значения слов, чтение вслух и загрузку. Вот и всё!',
+    ],
+  },
+  zh: {
+    howToUse: '使用方法', welcomeTitle: '第一次来这里吗？',
+    welcomeSub: '观看一段您语言的短视频，学习如何使用 DocBridge。',
+    watch: '▶ 观看使用方法（45秒）', skip: '跳过 — 开始翻译',
+    change: '更换语言', close: '跳过', start: '开始翻译',
+    again: '再看一次', play: '播放', pause: '暂停', restart: '重新开始',
+    mute: '静音', unmute: '取消静音', next: '下一步', prev: '上一步',
+    lines: [
+      '欢迎使用 DocBridge。我们翻译您的信件，并用简单的话向您解释。',
+      '首先，拍下您信件的照片。请确保所有文字都清晰可见。',
+      '如果您的邮件有多页，再点一次相机，添加每一页。',
+      '选择您的语言，然后点“分析和翻译”。',
+      '您的译文会保留与原信相同的行。点“下一步”查看下一页。',
+      '您还会得到重要日期、词语解释、朗读和下载功能。就这么简单！',
+    ],
+  },
+  hi: {
+    howToUse: 'कैसे उपयोग करें', welcomeTitle: 'क्या आप यहाँ पहली बार आए हैं?',
+    welcomeSub: 'DocBridge का उपयोग सीखने के लिए अपनी भाषा में एक छोटा वीडियो देखें।',
+    watch: '▶ देखें कि यह कैसे काम करता है (45 सेकंड)', skip: 'छोड़ें — अनुवाद शुरू करें',
+    change: 'भाषा बदलें', close: 'छोड़ें', start: 'अनुवाद शुरू करें',
+    again: 'फिर से देखें', play: 'चलाएँ', pause: 'रोकें', restart: 'फिर से शुरू करें',
+    mute: 'आवाज़ बंद करें', unmute: 'आवाज़ चालू करें', next: 'आगे', prev: 'पीछे',
+    lines: [
+      'DocBridge में आपका स्वागत है। हम आपके पत्रों का अनुवाद करते हैं और उन्हें आसान शब्दों में समझाते हैं।',
+      'पहले, अपने पत्र की फ़ोटो लें। ध्यान दें कि सभी शब्द साफ़ दिखें।',
+      'अगर आपकी डाक में और पेज हैं, तो हर पेज जोड़ने के लिए कैमरा फिर से दबाएँ।',
+      'अपनी भाषा चुनें, फिर "विश्लेषण और अनुवाद करें" दबाएँ।',
+      'आपका अनुवाद आपके पत्र की वही पंक्तियाँ रखता है। अगला पेज देखने के लिए "आगे" दबाएँ।',
+      'आपको महत्वपूर्ण तारीख़ें, शब्दों के अर्थ, ज़ोर से पढ़ना और डाउनलोड भी मिलता है। बस इतना ही!',
+    ],
+  },
+  tl: {
+    howToUse: 'Paano gamitin', welcomeTitle: 'Bago ka ba rito?',
+    welcomeSub: 'Manood ng maikling video sa iyong wika para matutunan kung paano gamitin ang DocBridge.',
+    watch: '▶ Panoorin kung paano ito gumagana (45 segundo)', skip: 'Laktawan — simulan ang pagsasalin',
+    change: 'Palitan ang wika', close: 'Laktawan', start: 'Simulan ang pagsasalin',
+    again: 'Panoorin ulit', play: 'I-play', pause: 'I-pause', restart: 'Simulan ulit',
+    mute: 'I-mute', unmute: 'I-unmute', next: 'Susunod', prev: 'Nakaraan',
+    lines: [
+      'Maligayang pagdating sa DocBridge. Isinasalin namin ang iyong mga liham at ipinapaliwanag ang mga ito sa simpleng salita.',
+      'Una, kuhanan ng larawan ang iyong liham. Siguraduhing malinaw ang lahat ng salita.',
+      'Kung may iba pang pahina ang iyong sulat, pindutin ulit ang camera para idagdag ang bawat pahina.',
+      'Piliin ang iyong wika, pagkatapos ay pindutin ang Suriin at Isalin.',
+      'Pinapanatili ng salin ang parehong mga linya ng iyong liham. Pindutin ang Susunod para makita ang susunod na pahina.',
+      'Makukuha mo rin ang mahahalagang petsa, kahulugan ng mga salita, pagbasa nang malakas, at pag-download. Iyon lang!',
+    ],
+  },
+  vi: {
+    howToUse: 'Cách sử dụng', welcomeTitle: 'Bạn mới đến đây lần đầu?',
+    welcomeSub: 'Xem một video ngắn bằng ngôn ngữ của bạn để học cách dùng DocBridge.',
+    watch: '▶ Xem cách hoạt động (45 giây)', skip: 'Bỏ qua — bắt đầu dịch',
+    change: 'Đổi ngôn ngữ', close: 'Bỏ qua', start: 'Bắt đầu dịch',
+    again: 'Xem lại', play: 'Phát', pause: 'Tạm dừng', restart: 'Bắt đầu lại',
+    mute: 'Tắt tiếng', unmute: 'Bật tiếng', next: 'Tiếp theo', prev: 'Quay lại',
+    lines: [
+      'Chào mừng bạn đến với DocBridge. Chúng tôi dịch thư của bạn và giải thích bằng những từ đơn giản.',
+      'Trước tiên, hãy chụp ảnh lá thư của bạn. Hãy chắc chắn mọi chữ đều rõ ràng.',
+      'Nếu thư của bạn có nhiều trang, hãy chạm vào máy ảnh lần nữa để thêm từng trang.',
+      'Chọn ngôn ngữ của bạn, rồi chạm vào Phân tích và Dịch.',
+      'Bản dịch giữ nguyên các dòng như lá thư của bạn. Chạm Tiếp theo để xem trang kế tiếp.',
+      'Bạn cũng nhận được các ngày quan trọng, nghĩa của từ, đọc thành tiếng và tải xuống. Chỉ vậy thôi!',
+    ],
+  },
+  ur: {
+    howToUse: 'کیسے استعمال کریں', welcomeTitle: 'کیا آپ یہاں پہلی بار آئے ہیں؟',
+    welcomeSub: 'DocBridge استعمال کرنا سیکھنے کے لیے اپنی زبان میں ایک مختصر ویڈیو دیکھیں۔',
+    watch: '▶ دیکھیں یہ کیسے کام کرتا ہے (45 سیکنڈ)', skip: 'چھوڑیں — ترجمہ شروع کریں',
+    change: 'زبان تبدیل کریں', close: 'چھوڑیں', start: 'ترجمہ شروع کریں',
+    again: 'دوبارہ دیکھیں', play: 'چلائیں', pause: 'روکیں', restart: 'دوبارہ شروع کریں',
+    mute: 'آواز بند کریں', unmute: 'آواز چالو کریں', next: 'اگلا', prev: 'پچھلا',
+    lines: [
+      'DocBridge میں خوش آمدید۔ ہم آپ کے خطوط کا ترجمہ کرتے ہیں اور انہیں آسان الفاظ میں سمجھاتے ہیں۔',
+      'پہلے اپنے خط کی تصویر لیں۔ یقینی بنائیں کہ تمام الفاظ صاف نظر آئیں۔',
+      'اگر آپ کی ڈاک میں مزید صفحات ہیں تو ہر صفحہ شامل کرنے کے لیے کیمرہ دوبارہ دبائیں۔',
+      'اپنی زبان منتخب کریں، پھر "تجزیہ اور ترجمہ کریں" دبائیں۔',
+      'آپ کا ترجمہ آپ کے خط کی وہی سطریں برقرار رکھتا ہے۔ اگلا صفحہ دیکھنے کے لیے "اگلا" دبائیں۔',
+      'آپ کو اہم تاریخیں، الفاظ کے معنی، بلند آواز میں پڑھنا اور ڈاؤن لوڈ بھی ملتا ہے۔ بس اتنا ہی!',
+    ],
+  },
+  ht: {
+    howToUse: 'Kijan pou itilize', welcomeTitle: 'Se premye fwa ou vini isit la?',
+    welcomeSub: 'Gade yon ti videyo nan lang ou pou aprann kijan pou itilize DocBridge.',
+    watch: '▶ Gade kijan li fonksyone (45 segonn)', skip: 'Sote — kòmanse tradui',
+    change: 'Chanje lang', close: 'Sote', start: 'Kòmanse tradui',
+    again: 'Gade ankò', play: 'Jwe', pause: 'Poz', restart: 'Rekòmanse',
+    mute: 'Koupe son', unmute: 'Mete son', next: 'Apre', prev: 'Anvan',
+    lines: [
+      'Byenveni sou DocBridge. Nou tradui lèt ou yo epi nou eksplike yo ak mo senp.',
+      'Premyèman, pran yon foto lèt ou a. Asire w tout mo yo parèt byen klè.',
+      'Si lapòs ou a gen plis paj, peze kamera a ankò pou ajoute chak paj.',
+      'Chwazi lang ou, apre peze Analize epi Tradui.',
+      'Tradiksyon an kenbe menm liy ak lèt ou a. Peze Apre pou wè pwochen paj la.',
+      'Ou resevwa tou dat enpòtan yo, sans mo yo, lekti awotvwa, ak telechajman. Se tout!',
+    ],
+  },
+  tr: {
+    howToUse: 'Nasıl kullanılır', welcomeTitle: 'Buraya ilk kez mi geliyorsunuz?',
+    welcomeSub: "DocBridge'u nasıl kullanacağınızı öğrenmek için kendi dilinizde kısa bir video izleyin.",
+    watch: '▶ Nasıl çalıştığını izleyin (45 saniye)', skip: 'Atla — çeviriye başla',
+    change: 'Dili değiştir', close: 'Atla', start: 'Çeviriye başla',
+    again: 'Tekrar izle', play: 'Oynat', pause: 'Duraklat', restart: 'Baştan başla',
+    mute: 'Sesi kapat', unmute: 'Sesi aç', next: 'Sonraki', prev: 'Önceki',
+    lines: [
+      "DocBridge'a hoş geldiniz. Mektuplarınızı çeviriyor ve basit kelimelerle açıklıyoruz.",
+      'Önce mektubunuzun fotoğrafını çekin. Tüm kelimelerin net göründüğünden emin olun.',
+      'Postanızda daha fazla sayfa varsa, her sayfayı eklemek için kameraya tekrar dokunun.',
+      "Dilinizi seçin, ardından Analiz Et ve Çevir'e dokunun.",
+      'Çeviriniz, mektubunuzdaki satırların aynısını korur. Sonraki sayfayı görmek için Sonraki\'ye dokunun.',
+      'Ayrıca önemli tarihleri, kelime anlamlarını, sesli okumayı ve indirmeyi de alırsınız. Hepsi bu!',
+    ],
+  },
+};
+
+function guideStrings() {
+  return GUIDE_STRINGS[state.uiLang] || GUIDE_STRINGS.en;
+}
+
+function guideLocale() {
+  return GUIDE_LOCALES[state.uiLang] || 'en-US';
+}
+
+function isGuideDone() {
+  try {
+    return localStorage.getItem(STORAGE_KEY_GUIDE_DONE) === '1';
+  } catch {
+    return false;
+  }
+}
+
+function markGuideDone() {
+  try {
+    localStorage.setItem(STORAGE_KEY_GUIDE_DONE, '1');
+  } catch {
+    // Private mode etc.: guide may reappear next visit, harmless.
+  }
+}
 
 function t(key, vars = {}) {
   const dict = UI_TRANSLATIONS[state.uiLang] || UI_TRANSLATIONS.en;
@@ -201,6 +500,7 @@ function applyUiLanguage(langCode, { syncTarget = false } = {}) {
 
   updateCloudStatusBanner();
   updateBrowserCapabilityText();
+  updateGuideLabels();
 
   renderFilePreviews();
   if (state.lastPayload) {
@@ -210,11 +510,50 @@ function applyUiLanguage(langCode, { syncTarget = false } = {}) {
 }
 
 function openLanguageModal() {
+  // Normal language change (header button): language step only.
+  state.welcomeFlow = false;
+  els.welcomeLangStep.classList.remove('hidden');
+  els.welcomeChoiceStep.classList.add('hidden');
   els.languageModal.classList.remove('hidden');
 }
 
 function closeLanguageModal() {
   els.languageModal.classList.add('hidden');
+  state.welcomeFlow = false;
+}
+
+// First visit: one welcome flow in the language modal — pick a language,
+// then choose Watch or Skip. Returning visitors (guide flag set) never
+// see it. Existing users who already saved a language go straight to
+// the Watch/Skip choice in that language.
+function openWelcomeFlow() {
+  state.welcomeFlow = true;
+  els.languageModal.classList.remove('hidden');
+  if (localStorage.getItem(STORAGE_KEY_UI_LANG)) {
+    showWelcomeChoice();
+  } else {
+    els.welcomeLangStep.classList.remove('hidden');
+    els.welcomeChoiceStep.classList.add('hidden');
+  }
+}
+
+function showWelcomeChoice() {
+  updateGuideLabels();
+  els.welcomeLangStep.classList.add('hidden');
+  els.welcomeChoiceStep.classList.remove('hidden');
+  els.welcomeWatchBtn.focus();
+}
+
+// Closing the modal any way during the welcome flow = skip: remember it
+// so the welcome never shows again, and go straight to the tool.
+function dismissLanguageModal() {
+  if (!localStorage.getItem(STORAGE_KEY_UI_LANG)) {
+    localStorage.setItem(STORAGE_KEY_UI_LANG, state.uiLang);
+  }
+  if (state.welcomeFlow) {
+    markGuideDone();
+  }
+  closeLanguageModal();
 }
 
 function buildLanguageGrid() {
@@ -242,11 +581,288 @@ function buildLanguageGrid() {
     btn.addEventListener('click', () => {
       localStorage.setItem(STORAGE_KEY_UI_LANG, lang.code);
       applyUiLanguage(lang.code, { syncTarget: true });
-      closeLanguageModal();
+      if (state.welcomeFlow) {
+        // Language chosen: now offer the how-to video in that language.
+        showWelcomeChoice();
+      } else {
+        closeLanguageModal();
+      }
     });
 
     els.langGrid.appendChild(btn);
   }
+}
+
+// --- How-to guide player -------------------------------------------------
+const guide = {
+  open: false,
+  scene: 0,
+  playing: false,
+  muted: false,
+  ended: false,
+  timer: null,
+  progressTimer: null,
+  sceneStartedAt: 0,
+  estDuration: 7000,
+  speechToken: 0,
+  returnFocus: null,
+};
+
+function guideReducedMotion() {
+  return window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+}
+
+function updateGuideLabels() {
+  const s = guideStrings();
+  els.howToUseLabel.textContent = s.howToUse;
+  els.welcomeTitle.textContent = s.welcomeTitle;
+  els.welcomeSub.textContent = s.welcomeSub;
+  els.welcomeWatchBtn.textContent = s.watch;
+  els.welcomeSkipBtn.textContent = s.skip;
+  els.welcomeChangeLangBtn.textContent = `🌐 ${s.change}`;
+  els.guideCloseBtn.textContent = `${s.close} ✕`;
+  els.guideStartBtn.textContent = s.start;
+  els.guideAgainBtn.textContent = s.again;
+  els.guidePrevLabel.textContent = s.prev;
+  els.guideNextLabel.textContent = s.next;
+  els.guideRestartLabel.textContent = s.restart;
+  els.guideMuteLabel.textContent = guide.muted ? s.unmute : s.mute;
+  els.guideMuteBtn.setAttribute('aria-pressed', String(guide.muted));
+  els.guidePlayPauseBtn.textContent = guide.playing ? `❚❚ ${s.pause}` : `▶ ${s.play}`;
+  els.guideMockAnalyze.textContent = t('analyzeBtn');
+  els.guideMockNext.textContent = s.next;
+  if (guide.open && !guide.ended) {
+    els.guideCaption.textContent = s.lines[guide.scene] || '';
+  }
+}
+
+function buildGuideDots() {
+  clearList(els.guideDots);
+  guideStrings().lines.forEach((_, i) => {
+    const dot = document.createElement('button');
+    dot.type = 'button';
+    dot.className = 'guide-dot';
+    dot.setAttribute('aria-label', `${i + 1} / ${guideStrings().lines.length}`);
+    dot.addEventListener('click', () => goToGuideScene(i));
+    els.guideDots.appendChild(dot);
+  });
+}
+
+function guideSceneEstimate(line) {
+  // Rough speaking time; used for progress + muted/no-voice timing.
+  // Chinese packs more speech per character, so weight it higher.
+  const chars = line.length * (state.uiLang === 'zh' ? 2.4 : 1);
+  return Math.min(9000, Math.max(6000, 4200 + chars * 38));
+}
+
+function clearGuideTimers() {
+  if (guide.timer) clearTimeout(guide.timer);
+  if (guide.progressTimer) clearInterval(guide.progressTimer);
+  guide.timer = null;
+  guide.progressTimer = null;
+}
+
+function cancelGuideSpeech() {
+  guide.speechToken += 1;
+  if ('speechSynthesis' in window) window.speechSynthesis.cancel();
+}
+
+// Voices load asynchronously in some browsers. If the list is empty,
+// wait briefly for voiceschanged so we can pick a matching voice;
+// cap the wait so narration still starts inside the user's tap.
+function waitForVoices() {
+  if (!('speechSynthesis' in window)) return Promise.resolve();
+  if (window.speechSynthesis.getVoices().length > 0) return Promise.resolve();
+  return new Promise((resolve) => {
+    const done = () => resolve();
+    window.speechSynthesis.addEventListener?.('voiceschanged', done, { once: true });
+    setTimeout(done, 600);
+  });
+}
+
+// Speak the current scene line in the selected language. Returns true
+// if narration was started. A voice is only assigned when its lang
+// matches the locale/language — never an English voice for other text.
+async function speakGuideScene(token) {
+  if (guide.muted || !('speechSynthesis' in window)) return false;
+  await waitForVoices();
+  // Small gap after cancel() so Safari doesn't drop the new utterance.
+  await new Promise((resolve) => setTimeout(resolve, 40));
+  if (token !== guide.speechToken || !guide.open || !guide.playing) return false;
+  const locale = guideLocale();
+  const utter = new SpeechSynthesisUtterance(guideStrings().lines[guide.scene]);
+  utter.lang = locale;
+  // Tagalog voices register as tl-PH on some devices, fil-PH on others;
+  // same language, so accept either code.
+  const voice = pickVoice(locale) || (locale === 'fil-PH' ? pickVoice('tl-PH') : null);
+  if (voice) utter.voice = voice;
+  utter.rate = 0.95;
+  utter.pitch = 1;
+  utter.onend = () => {
+    if (token !== guide.speechToken || !guide.playing) return;
+    // Advance when narration ends, but keep each scene on screen at
+    // least ~4.5s so the visual registers.
+    const elapsed = Date.now() - guide.sceneStartedAt;
+    const wait = Math.max(0, 4500 - elapsed);
+    guide.timer = setTimeout(() => advanceGuideScene(token), wait);
+  };
+  utter.onerror = () => {
+    if (token !== guide.speechToken || !guide.playing) return;
+    // Narration failed (e.g. no voice for this language): fall back to
+    // timed advance so captions still play like a video.
+    const elapsed = Date.now() - guide.sceneStartedAt;
+    guide.timer = setTimeout(
+      () => advanceGuideScene(token),
+      Math.max(0, guide.estDuration - elapsed),
+    );
+  };
+  window.speechSynthesis.speak(utter);
+  return true;
+}
+
+function advanceGuideScene(token) {
+  if (token !== guide.speechToken || !guide.open || !guide.playing) return;
+  if (guide.scene >= guideStrings().lines.length - 1) {
+    endGuide();
+  } else {
+    showGuideScene(guide.scene + 1);
+  }
+}
+
+function updateGuideProgress() {
+  const total = guideStrings().lines.length;
+  let fraction;
+  if (guide.ended) {
+    fraction = 1;
+  } else if (guide.playing) {
+    const elapsed = Date.now() - guide.sceneStartedAt;
+    fraction = (guide.scene + Math.min(1, elapsed / guide.estDuration)) / total;
+  } else {
+    fraction = guide.scene / total;
+  }
+  els.guideProgressFill.style.width = `${Math.round(fraction * 100)}%`;
+}
+
+function showGuideScene(index) {
+  const lines = guideStrings().lines;
+  guide.scene = Math.min(lines.length - 1, Math.max(0, index));
+  guide.ended = false;
+  els.guideEnd.classList.add('hidden');
+  els.guideCaption.classList.remove('hidden');
+  els.guideControls.classList.remove('hidden');
+  els.guideStage.querySelectorAll('.guide-scene').forEach((sceneEl) => {
+    const isActive = Number(sceneEl.dataset.scene) === guide.scene;
+    sceneEl.classList.toggle('active', isActive);
+    if (isActive) {
+      // Restart CSS animations for this scene.
+      sceneEl.classList.remove('scene-anim');
+      void sceneEl.offsetWidth;
+      sceneEl.classList.add('scene-anim');
+    }
+  });
+  els.guideCaption.textContent = lines[guide.scene];
+  els.guideCounter.textContent = `${guide.scene + 1} / ${lines.length}`;
+  els.guideDots.querySelectorAll('.guide-dot').forEach((dot, i) => {
+    dot.classList.toggle('active', i === guide.scene);
+  });
+  els.guidePrevBtn.disabled = guide.scene === 0;
+  // Next stays enabled on the last scene: it leads to the end screen
+  // (important in reduced-motion step-through mode).
+  els.guideNextBtn.disabled = false;
+  guide.estDuration = guideSceneEstimate(lines[guide.scene]);
+  guide.sceneStartedAt = Date.now();
+  clearGuideTimers();
+  cancelGuideSpeech();
+  updateGuideProgress();
+  updateGuideLabels();
+
+  if (!guide.playing) return;
+  const token = guide.speechToken;
+  // Max-duration guard: never stay on a scene longer than estimate + 3s,
+  // even if the voice hangs. Narration end normally advances sooner.
+  guide.timer = setTimeout(() => advanceGuideScene(token), guide.estDuration + 3000);
+  guide.progressTimer = setInterval(updateGuideProgress, 150);
+  speakGuideScene(token).then((started) => {
+    if (!started && token === guide.speechToken && guide.playing) {
+      // Muted or no speech support: timed advance at estimate.
+      clearTimeout(guide.timer);
+      const elapsed = Date.now() - guide.sceneStartedAt;
+      guide.timer = setTimeout(
+        () => advanceGuideScene(token),
+        Math.max(0, guide.estDuration - elapsed),
+      );
+    }
+  });
+}
+
+function goToGuideScene(index) {
+  if (!guide.open) return;
+  showGuideScene(index);
+}
+
+function endGuide() {
+  guide.playing = false;
+  guide.ended = true;
+  clearGuideTimers();
+  cancelGuideSpeech();
+  els.guideEnd.classList.remove('hidden');
+  els.guideCaption.classList.add('hidden');
+  els.guideControls.classList.add('hidden');
+  els.guideCounter.textContent = `${guideStrings().lines.length} / ${guideStrings().lines.length}`;
+  els.guideDots.querySelectorAll('.guide-dot').forEach((dot) => dot.classList.add('active'));
+  updateGuideProgress();
+  updateGuideLabels();
+  els.guideStartBtn.focus();
+}
+
+function playGuide() {
+  guide.playing = true;
+  updateGuideLabels();
+  // Resume restarts the current scene's narration from the beginning.
+  showGuideScene(guide.ended ? 0 : guide.scene);
+}
+
+function pauseGuide() {
+  guide.playing = false;
+  clearGuideTimers();
+  cancelGuideSpeech();
+  updateGuideProgress();
+  updateGuideLabels();
+}
+
+function openGuide() {
+  guide.returnFocus = document.activeElement;
+  guide.open = true;
+  guide.muted = false;
+  buildGuideDots();
+  els.guideOverlay.classList.remove('hidden');
+  updateGuideLabels();
+  if (guideReducedMotion()) {
+    // Static steps with Next/Previous; narration only if they press Play.
+    guide.playing = false;
+    showGuideScene(0);
+    els.guideNextBtn.focus();
+  } else {
+    guide.playing = true;
+    showGuideScene(0);
+    els.guidePlayPauseBtn.focus();
+  }
+}
+
+function closeGuide({ focusTool = false } = {}) {
+  if (!guide.open) return;
+  guide.open = false;
+  guide.playing = false;
+  clearGuideTimers();
+  cancelGuideSpeech();
+  els.guideOverlay.classList.add('hidden');
+  markGuideDone();
+  if (focusTool) {
+    els.takePhotoBtn.focus();
+  } else if (guide.returnFocus?.focus) {
+    guide.returnFocus.focus();
+  }
+  guide.returnFocus = null;
 }
 
 function setMode(mode) {
@@ -825,7 +1441,11 @@ async function init() {
   } else {
     const guessed = detectDefaultBrowserUiLanguage();
     applyUiLanguage(guessed, { syncTarget: true });
-    openLanguageModal();
+  }
+  // First visit only: welcome flow (language pick, then Watch/Skip).
+  // Returning visitors go straight to the tool.
+  if (!isGuideDone()) {
+    openWelcomeFlow();
   }
 
   try {
@@ -847,19 +1467,11 @@ async function init() {
 }
 
 els.openLangModalBtn.addEventListener('click', openLanguageModal);
-els.closeLangModalBtn.addEventListener('click', () => {
-  if (!localStorage.getItem(STORAGE_KEY_UI_LANG)) {
-    localStorage.setItem(STORAGE_KEY_UI_LANG, state.uiLang);
-  }
-  closeLanguageModal();
-});
+els.closeLangModalBtn.addEventListener('click', dismissLanguageModal);
 
 els.languageModal.addEventListener('click', (e) => {
   if (e.target === els.languageModal) {
-    if (!localStorage.getItem(STORAGE_KEY_UI_LANG)) {
-      localStorage.setItem(STORAGE_KEY_UI_LANG, state.uiLang);
-    }
-    closeLanguageModal();
+    dismissLanguageModal();
   }
 });
 
@@ -868,7 +1480,76 @@ els.modalOtherLangBtn.addEventListener('click', () => {
   if (!custom) return;
   localStorage.setItem(STORAGE_KEY_UI_LANG, state.uiLang);
   setTargetLanguageValue(custom);
+  if (state.welcomeFlow) {
+    showWelcomeChoice();
+  } else {
+    closeLanguageModal();
+  }
+});
+
+// Welcome choice: Watch starts the guide in the chosen language;
+// Skip goes straight to the tool and the welcome never shows again.
+els.welcomeWatchBtn.addEventListener('click', () => {
+  markGuideDone();
   closeLanguageModal();
+  openGuide();
+});
+els.welcomeSkipBtn.addEventListener('click', () => {
+  dismissLanguageModal();
+  els.takePhotoBtn.focus();
+});
+els.welcomeChangeLangBtn.addEventListener('click', () => {
+  els.welcomeChoiceStep.classList.add('hidden');
+  els.welcomeLangStep.classList.remove('hidden');
+});
+
+// "How to use" reopens the guide anytime in the current UI language;
+// it does not reset the first-visit flag.
+els.howToUseBtn.addEventListener('click', openGuide);
+els.guideCloseBtn.addEventListener('click', () => closeGuide());
+els.guideOverlay.addEventListener('click', (e) => {
+  if (e.target === els.guideOverlay) closeGuide();
+});
+els.guidePlayPauseBtn.addEventListener('click', () => {
+  if (guide.playing) {
+    pauseGuide();
+  } else {
+    playGuide();
+  }
+});
+els.guidePrevBtn.addEventListener('click', () => goToGuideScene(guide.scene - 1));
+els.guideNextBtn.addEventListener('click', () => {
+  if (guide.scene >= guideStrings().lines.length - 1) {
+    endGuide();
+  } else {
+    goToGuideScene(guide.scene + 1);
+  }
+});
+els.guideRestartBtn.addEventListener('click', () => {
+  guide.playing = true;
+  showGuideScene(0);
+});
+els.guideMuteBtn.addEventListener('click', () => {
+  guide.muted = !guide.muted;
+  updateGuideLabels();
+  if (guide.playing && !guide.ended) {
+    // Restart current scene: muted = timed captions, unmuted = narration.
+    showGuideScene(guide.scene);
+  }
+});
+els.guideStartBtn.addEventListener('click', () => closeGuide({ focusTool: true }));
+els.guideAgainBtn.addEventListener('click', () => {
+  guide.playing = !guideReducedMotion();
+  showGuideScene(0);
+  els.guidePlayPauseBtn.focus();
+});
+document.addEventListener('keydown', (e) => {
+  if (e.key !== 'Escape') return;
+  if (guide.open) {
+    closeGuide();
+  } else if (!els.languageModal.classList.contains('hidden')) {
+    dismissLanguageModal();
+  }
 });
 
 els.targetLanguage.addEventListener('change', () => {
